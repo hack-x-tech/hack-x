@@ -38,14 +38,18 @@ class VerificationController extends Controller
             return response()->json(['message' => 'This domain is already registered to another HACK-X account.'], 409);
         }
 
+        $mustReverify = !$record || $record->user_id === null;
+
         if (!$record) {
             $record = new VerifiedDomain(['domain' => $domain]);
             $record->user_id = $user->id;
         } elseif ($record->user_id === null) {
+            // Legacy domain records were not tied to an account. Never transfer
+            // their verified state to a new owner; require a fresh DNS proof.
             $record->user_id = $user->id;
         }
 
-        if (!$record->exists || $record->tokenExpired() || !$record->isVerified()) {
+        if ($mustReverify || !$record->exists || $record->tokenExpired() || !$record->isVerified()) {
             $record->token = $this->verifier->generateToken();
             $record->verified_at = null;
             $record->token_expires_at = Carbon::now()->addMinutes((int) config('hackx.verification_ttl_minutes'));
