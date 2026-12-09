@@ -60,9 +60,23 @@ function Status({ value }) {
 function ReconWorkspace({ user }) {
   const [domain, setDomain] = useState("");
   const [busy, setBusy] = useState(false);
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [checkBusy, setCheckBusy] = useState(false);
+  const [activeBusy, setActiveBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
+  const [verification, setVerification] = useState(null);
+  const [activeResult, setActiveResult] = useState(null);
   const [authorised, setAuthorised] = useState(false);
+  const [activeAuthorised, setActiveAuthorised] = useState(false);
+
+  function changeDomain(value) {
+    setDomain(value);
+    setVerification(null);
+    setActiveResult(null);
+    setResult(null);
+    setError("");
+  }
 
   async function assess(e) {
     e.preventDefault();
@@ -76,19 +90,90 @@ function ReconWorkspace({ user }) {
     }
   }
 
+  async function startVerification() {
+    setVerifyBusy(true); setError(""); setVerification(null); setActiveResult(null);
+    try {
+      setVerification(await postJSON("/api/verification/start", { domain: domain.trim() }));
+    } catch (err) {
+      setError(err.message || "Could not start domain verification.");
+    } finally {
+      setVerifyBusy(false);
+    }
+  }
+
+  async function checkVerification() {
+    setCheckBusy(true); setError("");
+    try {
+      const data = await postJSON("/api/verification/check", { domain: domain.trim() });
+      setVerification(current => ({ ...(current || {}), ...data }));
+      if (!data.verified) setError("The DNS TXT record has not been detected yet. Allow DNS time to propagate, then check again.");
+    } catch (err) {
+      setError(err.message || "Could not verify domain ownership.");
+    } finally {
+      setCheckBusy(false);
+    }
+  }
+
+  async function runActiveAssessment() {
+    setActiveBusy(true); setError(""); setActiveResult(null);
+    try {
+      setActiveResult(await postJSON("/api/assess/active-web-baseline", {
+        domain: domain.trim(),
+        profile: "safe_active_web_baseline",
+        authorization_confirmed: true,
+      }));
+    } catch (err) {
+      setError(err.message || "Active assessment failed.");
+    } finally {
+      setActiveBusy(false);
+    }
+  }
+
   if (!user) return <div className="recon-workspace access-gate"><div className="workspace-topline"><div><span className="live-indicator"/> MODULE 01 <span className="topline-divider">/</span> X-RECON</div><span className="workspace-mode">ACCOUNT REQUIRED</span></div><div className="workspace-intro"><div><div className="eyebrow">PERSONAL SECURITY WORKSPACE</div><h3>Sign in to get started.</h3><p>X-Recon is available to registered individual accounts. Create a free account to access the current assessment tools.</p><button className="account-submit gate-button" onClick={()=>document.getElementById("account")?.scrollIntoView({behavior:"smooth"})}>CREATE FREE ACCOUNT <ArrowUpRight size={15}/></button></div><div className="workspace-icon"><Lock size={25}/></div></div></div>;
-  if (user.access_status !== "active") return <div className="recon-workspace access-gate"><div className="workspace-topline"><div><span className="live-indicator"/> MODULE 01 <span className="topline-divider">/</span> X-RECON</div><span className="workspace-mode">ACCESS PENDING</span></div><div className="workspace-intro"><div><div className="eyebrow">ACCOUNT VERIFICATION</div><h3>Access is not active yet.</h3><p>Your {user.account_type} account is awaiting verification and approval. Personal security tools remain locked until your access status is active.</p></div><div className="workspace-icon"><Lock size={25}/></div></div></div>;
+  if (user.access_status !== "active" || user.account_type !== "individual") return <div className="recon-workspace access-gate"><div className="workspace-topline"><div><span className="live-indicator"/> MODULE 01 <span className="topline-divider">/</span> X-RECON</div><span className="workspace-mode">ACCESS RESTRICTED</span></div><div className="workspace-intro"><div><div className="eyebrow">ACCOUNT ELIGIBILITY</div><h3>Access is not active yet.</h3><p>Active assessment is currently enabled for active individual accounts only. Other account types remain restricted until their verification and approval workflows are ready.</p></div><div className="workspace-icon"><Lock size={25}/></div></div></div>;
+
   return <div className="recon-workspace">
-    <div className="workspace-topline"><div><span className="live-indicator"/> MODULE 01 <span className="topline-divider">/</span> X-RECON</div><span className="workspace-mode">PASSIVE ASSESSMENT</span></div>
-    <div className="workspace-intro"><div><div className="eyebrow">DOMAIN INTELLIGENCE</div><h3>Go straight to the point.</h3><p>Enter a public domain to review its TLS certificate, HTTPS redirect and security headers. Active penetration testing is being developed separately and is not launched by this module.</p></div><div className="workspace-icon"><Radar size={28}/></div></div>
-    <form onSubmit={assess} className="target-form"><label htmlFor="target-domain">TARGET DOMAIN</label><div className="target-input"><Globe2 size={18}/><input id="target-domain" value={domain} onChange={e=>setDomain(e.target.value)} placeholder="example.com" required autoComplete="off" spellCheck="false"/><button type="submit" disabled={busy || !authorised}>{busy ? "ASSESSING…" : "RUN ASSESSMENT"} <ArrowUpRight size={16}/></button></div><label className="authorisation-check"><input type="checkbox" checked={authorised} onChange={e=>setAuthorised(e.target.checked)} required/><span><b>AUTHORISATION REQUIRED</b><small>I own this domain or have explicit permission from its owner to assess it. I understand this module performs passive, read-only checks only.</small></span></label><p className="micro-note"><Lock size={12}/> Your confirmation is required every time you run an assessment. Do not test systems without permission.</p></form>
+    <div className="workspace-topline"><div><span className="live-indicator"/> MODULE 01 <span className="topline-divider">/</span> X-RECON</div><span className="workspace-mode">PASSIVE + ACTIVE BASELINE</span></div>
+    <div className="workspace-intro"><div><div className="eyebrow">DOMAIN INTELLIGENCE</div><h3>Assess what you own.</h3><p>Run passive TLS checks, prove domain control, then launch a low-impact active web configuration assessment. Each active run requires a fresh authorisation confirmation.</p></div><div className="workspace-icon"><Radar size={28}/></div></div>
+
+    <form onSubmit={assess} className="target-form">
+      <label htmlFor="target-domain">TARGET DOMAIN</label>
+      <div className="target-input"><Globe2 size={18}/><input id="target-domain" value={domain} onChange={e=>changeDomain(e.target.value)} placeholder="example.com" required autoComplete="off" spellCheck="false"/><button type="submit" disabled={busy || !authorised}>{busy ? "ASSESSING…" : "PASSIVE CHECK"} <ArrowUpRight size={16}/></button></div>
+      <label className="authorisation-check"><input type="checkbox" checked={authorised} onChange={e=>setAuthorised(e.target.checked)} required/><span><b>AUTHORISATION REQUIRED</b><small>I own this domain or have explicit permission from its owner. The passive check is read-only.</small></span></label>
+    </form>
+
+    <div className="active-test-panel">
+      <div className="eyebrow">ACTIVE TESTING / PHASE 01</div>
+      <h4>Verify ownership before testing.</h4>
+      <p>HACK-X will ask you to publish a unique DNS TXT record. This proves control of the domain and links it to your account.</p>
+      <button type="button" className="account-submit" onClick={startVerification} disabled={verifyBusy || !domain.trim()}>{verifyBusy ? "PREPARING…" : "GENERATE DNS VERIFICATION RECORD"} <ArrowUpRight size={15}/></button>
+      {verification?.record_name && <div className="verification-record">
+        <div><small>RECORD TYPE</small><b>TXT</b></div>
+        <div><small>HOST / NAME</small><CopyField value={verification.record_name}/></div>
+        <div><small>VALUE</small><CopyField value={verification.record_value}/></div>
+        <p>Add this record in your domain's DNS manager. After it has propagated, check ownership below.</p>
+      </div>}
+      {verification?.verified && <div className="account-notice"><Check size={16}/><span><b>Domain verified.</b><small>This domain is linked to your account and eligible for the active baseline profile.</small></span></div>}
+      {verification?.record_name && !verification.verified && <button type="button" className="account-submit verify-check-button" onClick={checkVerification} disabled={checkBusy}>{checkBusy ? "CHECKING DNS…" : "CHECK DNS VERIFICATION"} <ArrowUpRight size={15}/></button>}
+      <label className="authorisation-check active-authorisation"><input type="checkbox" checked={activeAuthorised} onChange={e=>setActiveAuthorised(e.target.checked)}/><span><b>ACTIVE TEST AUTHORISATION</b><small>I own this domain or have explicit permission to perform active security checks. I approve the low-impact HEAD and OPTIONS requests described in this profile.</small></span></label>
+      <button type="button" className="account-submit active-run-button" onClick={runActiveAssessment} disabled={activeBusy || !verification?.verified || !activeAuthorised}>{activeBusy ? "RUNNING ACTIVE CHECKS…" : "RUN ACTIVE WEB BASELINE"} <ArrowUpRight size={15}/></button>
+      <p className="micro-note"><Lock size={12}/> This profile does not exploit vulnerabilities, submit credentials, change data, brute-force accounts, or perform denial-of-service testing.</p>
+    </div>
+
     {error && <div className="feedback error" role="alert">{error}</div>}
-    {result && <div className="assessment-results"><div className="result-heading"><div><div className="eyebrow">ASSESSMENT REPORT / {result.domain}</div><h4>Security posture</h4><small className="report-context">A configuration-health summary. FAIL means a check did not meet its expected security baseline; it does not mean the site was compromised.</small></div><Status value={result.status}/></div>
+    {result && <div className="assessment-results"><div className="result-heading"><div><div className="eyebrow">PASSIVE REPORT / {result.domain}</div><h4>Security posture</h4><small className="report-context">A configuration-health summary. FAIL means a check did not meet its expected security baseline; it does not mean the site was compromised.</small></div><Status value={result.status}/></div>
       {result.result?.error ? <p>{result.result.error}</p> : <><div className="result-checks"><div><Status value={result.result.certificate.status}/><b>Certificate</b><small>{result.result.certificate.reason}</small></div><div><Status value={result.result.redirect.status}/><b>HTTPS redirect</b><small>{result.result.redirect.reason}</small></div><div><Status value={result.result.headers.score >= 80 ? "pass" : result.result.headers.score >= 50 ? "warn" : "fail"}/><b>Security headers · {result.result.headers.score}/100</b></div></div><div className="header-results">{Object.values(result.result.headers.checks).map((item,i)=><div key={i}><Status value={item.status}/><b>{item.label}</b><small>{item.reason}</small></div>)}</div></>}
-      <div className="report-legend"><span><i className="legend-pass"/> PASS — check succeeded</span><span><i className="legend-warn"/> WARN — could not fully verify</span><span><i className="legend-fail"/> FAIL — recommended control missing or failed</span></div><p className="micro-note"><Lock size={12}/> Passive, read-only checks only. No exploitation, brute force, or intrusive testing is performed by this module.</p></div>}
+      <div className="report-legend"><span><i className="legend-pass"/> PASS — check succeeded</span><span><i className="legend-warn"/> WARN — review recommended</span><span><i className="legend-fail"/> FAIL — security baseline failed</span></div><p className="micro-note"><Lock size={12}/> Passive, read-only checks only.</p></div>}
+
+    {activeResult && <div className="assessment-results active-report">
+      <div className="result-heading"><div><div className="eyebrow">ACTIVE REPORT / {activeResult.domain}</div><h4>Web configuration findings</h4><small className="report-context">Profile: safe active web baseline · HEAD and OPTIONS only · no exploitation.</small></div><Status value={activeResult.status}/></div>
+      <div className="result-checks"><div><b>{activeResult.result.summary.checks_count}</b><small>Checks evaluated</small></div><div><b>{activeResult.result.summary.findings_count}</b><small>Items requiring review</small></div><div><b>{activeResult.result.http.head_status}</b><small>Root HEAD response</small></div></div>
+      <div className="header-results">{Object.entries(activeResult.result.checks || {}).flatMap(([group, value]) => value.status ? [[group, value]] : Object.entries(value).map(([key, item]) => [key, item])).map(([key, item])=><div key={key}><Status value={item.status}/><b>{item.label || key.replaceAll("_", " ")}</b><small>{item.reason}</small></div>)}</div>
+      <div className="header-results">{Object.entries(activeResult.result.public_files || {}).map(([path, item])=><div key={path}><Status value={item.present ? "pass" : "warn"}/><b>{path}</b><small>HTTP status: {item.status_code}</small></div>)}</div>
+      <p className="micro-note"><Lock size={12}/> These are configuration observations, not proof of exploitability. Validate findings manually before remediation.</p>
+    </div>}
   </div>;
 }
-
 
 function AccountWorkspace({ user, onAuth, onLogout }) {
   const [mode, setMode] = useState("register");
@@ -124,7 +209,7 @@ function AccountWorkspace({ user, onAuth, onLogout }) {
       <div className="account-panel-top"><div><div className="eyebrow">YOUR HACK-X IDENTITY</div><h3>Welcome, {user.name.split(" ")[0]}.</h3><p>Your account is connected to the HACK-X workspace.</p></div><span className="account-symbol"><BadgeCheck size={25}/></span></div>
       <div className="account-profile"><div><small>ACCOUNT TYPE</small><b>{accountLabel}</b></div><div><small>ACCESS STATUS</small><b className={pending ? "pending-text" : "active-text"}>{pending ? "VERIFICATION PENDING" : "ACTIVE · FREE"}</b></div><div><small>EMAIL</small><b>{user.email}</b></div></div>
       {pending && <div className="account-notice"><Landmark size={17}/><span><b>Government access is not enabled.</b><small>Your application is pending. Government ID verification and manual approval must be completed before government-specific access is granted. The ID verification provider is not integrated yet; do not email or upload identity documents through this prototype.</small></span></div>}
-      {user.account_type === "individual" && <div className="account-notice"><ShieldCheck size={17}/><span><b>Individual access · Free</b><small>Your personal workspace is ready. Current available tools are shown in the capabilities section; active penetration testing is not enabled yet.</small></span></div>}
+      {user.account_type === "individual" && <div className="account-notice"><ShieldCheck size={17}/><span><b>Individual access · Free</b><small>Your personal workspace is ready. You can verify a domain you control and run the first low-impact active web assessment in X-Recon.</small></span></div>}
       <button className="account-logout" onClick={onLogout}><LogOut size={14}/> SIGN OUT</button>
     </div>;
   }
