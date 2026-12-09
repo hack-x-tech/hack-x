@@ -20,12 +20,8 @@ class AssessmentController extends Controller
      */
     public function tlsHygiene(Request $request)
     {
-        $user = $request->user();
-        if (!$user || $user->account_type !== 'individual' || $user->access_status !== 'active') {
-            return response()->json(['message' => 'An active individual account is required to run this assessment.'], 403);
-        }
-
         $data = $request->validate([
+            'authorization_confirmed' => ['required', 'accepted'],
             'domain' => [
                 'required',
                 'string',
