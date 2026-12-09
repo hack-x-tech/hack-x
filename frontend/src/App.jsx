@@ -1,7 +1,7 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Activity, ArrowUpRight, Check, ChevronDown, Copy, Fingerprint, Globe2, Lock, LockKeyhole, Menu, Network, Radar, ScanSearch, Shield, ShieldCheck, X } from "lucide-react";
 
-const API = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
+const API = (import.meta.env.VITE_API_BASE || "https://hackx-backend-qaak.onrender.com").replace(/\/+$/, "");
 
 const modules = [
   { id: "recon", code: "01", name: "X-RECON", title: "Know your perimeter.", desc: "Map your authorised digital footprint. Verify domain ownership, inspect DNS posture and review exposed security signals.", icon: Radar, state: "AVAILABLE" },
@@ -12,14 +12,36 @@ const modules = [
   { id: "privacy", code: "06", name: "X-PRIVACY", title: "Take back control.", desc: "Understand privacy exposure and strengthen your connection hygiene.", icon: LockKeyhole, state: "IN DEVELOPMENT" },
 ];
 
-async function postJSON(path, body) {
-  const response = await fetch(`${API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const message = data?.errors ? Object.values(data.errors).flat().join(" ") : (data?.message || "Request failed.");
-    throw new Error(message);
+async function requestJSON(path, options = {}) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(`${API}${path}`, {
+      ...options,
+      signal: controller.signal,
+      headers: { Accept: "application/json", ...(options.headers || {}) },
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const message = data?.errors ? Object.values(data.errors).flat().join(" ") : (data?.message || `Request failed (${response.status}).`);
+      throw new Error(message);
+    }
+    return data;
+  } catch (err) {
+    if (err.name === "AbortError") throw new Error("The HACK-X API took too long to respond. Please try again.");
+    if (err instanceof TypeError) throw new Error("Could not connect to the HACK-X API. Check your connection or try again shortly.");
+    throw err;
+  } finally {
+    clearTimeout(timeout);
   }
-  return data;
+}
+
+async function postJSON(path, body) {
+  return requestJSON(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 }
 
 function CopyField({ value }) {
@@ -77,7 +99,7 @@ function ReconWorkspace() {
     {stage === "idle" && <form onSubmit={start} className="target-form"><label htmlFor="target-domain">TARGET DOMAIN</label><div className="target-input"><Globe2 size={18}/><input id="target-domain" value={domain} onChange={e=>setDomain(e.target.value)} placeholder="your-domain.com" required autoComplete="off" spellCheck="false"/><button type="submit" disabled={busy}>{busy ? "PREPARING…" : "VERIFY DOMAIN"} <ArrowUpRight size={16}/></button></div><p className="micro-note"><Lock size={12}/> Ownership verification is required before assessment. Only publishable DNS proof is accepted.</p></form>}
     {stage === "pending" && verification && <div className="verification-panel"><p>Add this DNS TXT record to <b>{domain.trim()}</b>, then return to verify ownership.</p><div className="record-grid"><div><label>TYPE</label><CopyField value="TXT"/></div><div><label>HOST / NAME</label><CopyField value={verification.record_name}/></div><div className="full"><label>RECORD VALUE</label><CopyField value={verification.record_value}/></div></div><div className="form-actions"><button className="solid-button" onClick={verify} disabled={busy}>{busy ? "CHECKING…" : "VERIFY OWNERSHIP"} <ArrowUpRight size={15}/></button><button className="quiet-button" onClick={reset}>Change target</button></div></div>}
     {stage === "verified" && <div className="verified-panel"><div className="verified-title"><ShieldCheck size={18}/> CONTROL CONFIRMED <span>{domain.trim()}</span></div><p>Your domain is verified. You can now run the passive TLS and security-header assessment.</p><div className="form-actions"><button className="solid-button" onClick={assess} disabled={tlsBusy}>{tlsBusy ? "ASSESSING…" : "RUN TLS ASSESSMENT"} <ArrowUpRight size={15}/></button><button className="quiet-button" onClick={reset}>New target</button></div></div>}
-    {error && <div className="feedback error">{error}</div>}{message && <div className="feedback">{message}</div>}
+    {error && <div className="feedback error" role="alert">{error}</div>}{message && <div className="feedback" role="status">{message}</div>}
     {result && <div className="assessment-results"><div className="result-heading"><div><div className="eyebrow">ASSESSMENT REPORT</div><h4>Security posture</h4></div><Status value={result.status}/></div>
       {result.result?.error ? <p>{result.result.error}</p> : <><div className="result-checks"><div><Status value={result.result.certificate.status}/><b>Certificate</b><small>{result.result.certificate.reason}</small></div><div><Status value={result.result.redirect.status}/><b>HTTPS redirect</b><small>{result.result.redirect.reason}</small></div><div><Status value={result.result.headers.score >= 80 ? "pass" : result.result.headers.score >= 50 ? "warn" : "fail"}/><b>Security headers · {result.result.headers.score}/100</b></div></div><div className="header-results">{Object.values(result.result.headers.checks).map((item,i)=><div key={i}><Status value={item.status}/><b>{item.label}</b><small>{item.reason}</small></div>)}</div></>}
       <p className="micro-note">Passive, read-only checks only. This is not a penetration test.</p></div>}
@@ -87,11 +109,20 @@ function ReconWorkspace() {
 export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [active, setActive] = useState("home");
+  const [coreStatus, setCoreStatus] = useState("checking");
+  useEffect(() => {
+    let mounted = true;
+    requestJSON("/api/health")
+      .then(() => mounted && setCoreStatus("online"))
+      .catch(() => mounted && setCoreStatus("offline"));
+    return () => { mounted = false; };
+  }, []);
   const go = id => { setActive(id); setMenuOpen(false); document.getElementById(id)?.scrollIntoView({behavior:"smooth", block:"start"}); };
+  const coreLabel = coreStatus === "online" ? "CORE STATUS: ONLINE" : coreStatus === "offline" ? "CORE STATUS: OFFLINE" : "CORE STATUS: CONNECTING";
   return <div className="site-shell">
     <header className="site-header"><a className="wordmark" href="#home" onClick={e=>{e.preventDefault();go("home")}}><span className="wordmark-symbol">X</span><span>HACK<span className="wordmark-dash">-</span>X<small>BY HACKERX</small></span></a>
       <nav className={menuOpen ? "nav-open" : ""}><button onClick={()=>go("home")}>OVERVIEW</button><button onClick={()=>go("modules")}>CAPABILITIES</button><button onClick={()=>go("recon")}>X-RECON</button><button onClick={()=>go("principles")}>OUR APPROACH</button></nav>
-      <div className="header-right"><span className="core-state"><i/> CORE STATUS: READY</span><button className="header-cta" onClick={()=>go("recon")}>OPEN WORKSPACE <ArrowUpRight size={15}/></button><button className="mobile-menu" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Toggle navigation">{menuOpen ? <X/> : <Menu/>}</button></div>
+      <div className="header-right"><span className={`core-state core-${coreStatus}`}><i/> {coreLabel}</span><button className="header-cta" onClick={()=>go("recon")}>OPEN WORKSPACE <ArrowUpRight size={15}/></button><button className="mobile-menu" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Toggle navigation">{menuOpen ? <X/> : <Menu/>}</button></div>
     </header>
     <main id="home">
       <section className="hero">
