@@ -3,7 +3,7 @@
 # PHP deps, serves Laravel's public/ via Apache, and runs migrations on
 # every start so a fresh deploy's SQLite file is always in sync.
 
-FROM php:8.3-apache
+FROM php:8.4-apache
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         unzip git libsqlite3-dev sqlite3 \
