@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Activity, ArrowUpRight, Check, ChevronDown, Copy, Fingerprint, Globe2, Lock, LockKeyhole, Menu, Network, Radar, ScanSearch, Shield, ShieldCheck, X } from "lucide-react";
 
-const API = (import.meta.env.VITE_API_BASE || "").replace(/\/+$/, "");
+const API = "";
 
 const modules = [
   { id: "recon", code: "01", name: "X-RECON", title: "Know your perimeter.", desc: "Map your authorised digital footprint. Verify domain ownership, inspect DNS posture and review exposed security signals.", icon: Radar, state: "AVAILABLE" },
