@@ -34,7 +34,7 @@ class AuthController extends Controller
             'access_status' => $government ? 'verification_pending' : 'active',
         ]);
 
-        $token = $user->createToken('hackx-browser')->plainTextToken;
+        $token = $user->createToken('hackx-browser', ['*'], now()->addDays(7))->plainTextToken;
 
         return response()->json([
             'message' => $government
