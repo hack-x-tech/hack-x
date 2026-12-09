@@ -1,13 +1,12 @@
-# Build context for this Dockerfile is the backend/ folder itself
-# (Render: rootDir: backend). Produces a single container that installs
-# PHP deps, serves Laravel's public/ via Apache, and runs migrations on
-# every start so a fresh deploy's SQLite file is always in sync.
+# Build context for this Dockerfile is backend/ (Render rootDir: backend).
+# Installs Laravel's required PHP extensions, serves public/ with Apache,
+# and runs database migrations when the container starts.
 
 FROM php:8.4-apache
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        unzip git libsqlite3-dev sqlite3 \
-    && docker-php-ext-install pdo pdo_sqlite \
+        unzip git libsqlite3-dev sqlite3 libonig-dev libxml2-dev \
+    && docker-php-ext-install pdo pdo_sqlite mbstring xml \
     && a2enmod rewrite \
     && rm -rf /var/lib/apt/lists/*
 
@@ -15,10 +14,9 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/html
 
-# Installed from composer.json alone first so this layer is cached
-# whenever only application code changes, not dependencies.
-COPY composer.json ./
-RUN composer install --no-dev --no-scripts --no-interaction --prefer-dist --ignore-platform-reqs --no-autoloader
+# Install dependencies before copying the app for better Docker layer caching.
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-interaction --prefer-dist --no-autoloader
 
 COPY . .
 
