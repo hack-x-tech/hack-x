@@ -1,6 +1,6 @@
 <?php
 
-namespace App\\Services;
+namespace App\Services;
 
 use InvalidArgumentException;
 use RuntimeException;
@@ -134,7 +134,7 @@ class SafeSqlInjectionProbe
 
         $status = 0;
         foreach (($meta['wrapper_data'] ?? []) as $header) {
-            if (preg_match('/^HTTP\\/\\S+\\s+(\\d+)/i', $header, $m)) {
+            if (preg_match('/^HTTP\/\S+\s+(\d+)/i', $header, $m)) {
                 $status = (int) $m[1];
             }
         }
@@ -146,11 +146,11 @@ class SafeSqlInjectionProbe
     {
         $patterns = [
             'SQL syntax error' => '/SQL syntax.*(error|near)|syntax error at or near/i',
-            'MySQL error' => '/mysql_fetch|mysqli?\\.sql\\.|You have an error in your SQL syntax/i',
-            'PostgreSQL error' => '/pg_query\\(\\)|PostgreSQL.*ERROR|unterminated quoted string/i',
-            'SQLite error' => '/SQLite3?::|sqlite3?\\.OperationalError|near \".*\": syntax error/i',
-            'Microsoft SQL Server error' => '/Microsoft SQL Server.*(error|driver)|\\[SQL Server\\]/i',
-            'Oracle database error' => '/ORA-\\d{5}/i',
+            'MySQL error' => '/mysql_fetch|mysqli?\.sql\.|You have an error in your SQL syntax/i',
+            'PostgreSQL error' => '/pg_query\(\)|PostgreSQL.*ERROR|unterminated quoted string/i',
+            'SQLite error' => '/SQLite3?::|sqlite3?\.OperationalError|near ".*": syntax error/i',
+            'Microsoft SQL Server error' => '/Microsoft SQL Server.*(error|driver)|\[SQL Server\]/i',
+            'Oracle database error' => '/ORA-\d{5}/i',
         ];
 
         $matches = [];
