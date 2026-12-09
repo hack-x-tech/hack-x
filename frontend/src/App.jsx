@@ -169,7 +169,7 @@ function ReconWorkspace({ user }) {
       <div className="result-heading"><div><div className="eyebrow">ACTIVE REPORT / {activeResult.domain}</div><h4>Web configuration findings</h4><small className="report-context">Profile: safe active web baseline · HEAD and OPTIONS only · no exploitation.</small></div><Status value={activeResult.status}/></div>
       <div className="result-checks"><div><b>{activeResult.result.summary.checks_count}</b><small>Checks evaluated</small></div><div><b>{activeResult.result.summary.findings_count}</b><small>Items requiring review</small></div><div><b>{activeResult.result.http.head_status}</b><small>Root HEAD response</small></div></div>
       <div className="header-results">{Object.entries(activeResult.result.checks || {}).flatMap(([group, value]) => value.status ? [[group, value]] : Object.entries(value).map(([key, item]) => [key, item])).map(([key, item])=><div key={key}><Status value={item.status}/><b>{item.label || key.replaceAll("_", " ")}</b><small>{item.reason}</small></div>)}</div>
-      <div className="header-results">{Object.entries(activeResult.result.public_files || {}).map(([path, item])=><div key={path}><Status value={item.present ? "pass" : "warn"}/><b>{path}</b><small>HTTP status: {item.status_code}</small></div>)}</div>
+      <div className="header-results">{Object.entries(activeResult.result.public_files || {}).map(([path, item])=><div key={path}><Status value={item.present ? "pass" : "info"}/><b>{path}</b><small>HTTP status: {item.status_code}</small></div>)}</div>
       <p className="micro-note"><Lock size={12}/> These are configuration observations, not proof of exploitability. Validate findings manually before remediation.</p>
     </div>}
   </div>;
