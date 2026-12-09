@@ -106,3 +106,24 @@
 .account-logout{height:38px;margin-top:18px;padding:0 12px;display:flex;align-items:center;gap:9px;background:none;border:1px solid #465348;color:#b5c1b8;font:8px var(--mono);letter-spacing:.8px}
 .account-logout:hover{border-color:var(--accent);color:var(--accent)}
 @media(max-width:760px){.account-section{grid-template-columns:1fr;gap:32px;padding:72px 20px}.account-heading .section-kicker{margin-bottom:30px}.account-heading h2{font-size:49px}.account-panel{padding:17px}.account-types{grid-template-columns:1fr}.account-types button{min-height:70px;display:grid;grid-template-columns:25px 1fr;grid-template-rows:auto auto;align-items:center}.account-types button svg{grid-row:1/3}.account-types button small{grid-column:2}}
+
+
+/* Active web baseline workspace */
+.active-test-panel{margin-top:24px;padding:20px;border:1px solid #3b5543;background:linear-gradient(135deg,#0e1711,#090d0b)}
+.active-test-panel h4{margin:9px 0 7px;font:600 20px var(--display);letter-spacing:-.5px;color:#e4eee7}
+.active-test-panel>p{max-width:620px;margin:0 0 16px;color:#89968d;font-size:10px;line-height:1.8}
+.active-test-panel>.account-submit{width:100%;margin:12px 0}
+.verification-record{display:grid;gap:12px;margin-top:17px;padding:14px;background:#070a08;border:1px solid #2a3b30}
+.verification-record>div{display:grid;gap:6px;min-width:0}
+.verification-record>div>small{color:#819087;font:8px var(--mono);letter-spacing:.8px}
+.verification-record>div>b{color:#dce9df;font-size:10px}
+.verification-record .record-field{max-width:100%;min-width:0}
+.verification-record .record-field code{overflow-wrap:anywhere;white-space:normal}
+.verification-record>p{margin:0;color:#9aa69d;font-size:9px;line-height:1.7}
+.verify-check-button{background:#14241a;color:var(--accent);border-color:#46614e}
+.active-authorisation{margin-top:18px}
+.active-run-button{width:100%;margin-top:13px}
+.active-report{border-color:#48634f}
+.active-report .result-checks>div>b{font:600 18px var(--display);color:#e2eee5}
+.status-info{color:#b8c5bc;border-color:#536158;background:#19201b}
+@media(max-width:760px){.active-test-panel{padding:14px}.verification-record{padding:10px}}
