@@ -5,7 +5,8 @@ const API = "";
 
 const modules = [
   { id: "recon", code: "01", name: "X-RECON", title: "Know your perimeter.", desc: "Inspect public TLS posture, security headers and exposed security signals with read-only checks.", icon: Radar, state: "AVAILABLE" },
-  { id: "sql", code: "02", name: "X-SQL", title: "Inspect query handling.", desc: "Bounded, non-destructive SQL-injection indicator checks for HTTPS query parameters.", icon: Database, state: "AVAILABLE" },\n  { id: "web", code: "03", name: "X-WEB", title: "Test the surface.", desc: "A focused workspace for application and API security assessments.", icon: ScanSearch, state: "IN DEVELOPMENT" },
+  { id: "sql", code: "02", name: "X-SQL", title: "Inspect query handling.", desc: "Bounded, non-destructive SQL-injection indicator checks for HTTPS query parameters.", icon: Database, state: "AVAILABLE" },
+  { id: "web", code: "03", name: "X-WEB", title: "Test the surface.", desc: "A focused workspace for application and API security assessments.", icon: ScanSearch, state: "IN DEVELOPMENT" },
   { id: "network", code: "04", name: "X-NETWORK", title: "See the connections.", desc: "Understand network exposure, service visibility and infrastructure configuration.", icon: Network, state: "IN DEVELOPMENT" },
   { id: "threat", code: "05", name: "X-THREAT", title: "Connect the signals.", desc: "Explore indicators, threat context and security intelligence.", icon: Shield, state: "IN DEVELOPMENT" },
   { id: "forensics", code: "06", name: "X-FORENSICS", title: "Follow the evidence.", desc: "Organise security events, evidence and investigation notes.", icon: Fingerprint, state: "IN DEVELOPMENT" },
@@ -91,6 +92,45 @@ function ReconWorkspace() {
   </div>;
 }
 
+
+function SqlProbeWorkspace() {
+  const [url, setUrl] = useState("");
+  const [authorised, setAuthorised] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState(null);
+
+  async function scan(e) {
+    e.preventDefault();
+    setBusy(true); setError(""); setResult(null);
+    try {
+      setResult(await postJSON("/api/assess/sql-injection-safe", {
+        url: url.trim(), authorization_confirmed: true,
+      }));
+    } catch (err) {
+      setError(err.message || "SQL assessment failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <div className="recon-workspace">
+    <div className="workspace-topline"><div><span className="live-indicator"/> MODULE 02 <span className="topline-divider">/</span> X-SQL</div><span className="workspace-mode">PUBLIC ACCESS · BOUNDED</span></div>
+    <div className="workspace-intro"><div><div className="eyebrow">QUERY PARAMETER ASSESSMENT</div><h3>Check how input is handled.</h3><p>One baseline request and up to five single-quote variants against existing HTTPS query parameters. No data extraction, writes, authentication attempts or redirects.</p></div><div className="workspace-icon"><Database size={28}/></div></div>
+    <form onSubmit={scan} className="target-form">
+      <label htmlFor="sql-target-url">HTTPS URL WITH QUERY PARAMETERS</label>
+      <div className="target-input"><Globe2 size={18}/><input id="sql-target-url" type="url" value={url} onChange={e=>{setUrl(e.target.value);setResult(null);setError("");}} placeholder="https://example.com/products?id=12" required autoComplete="off" spellCheck="false"/><button type="submit" disabled={busy || !authorised}>{busy ? "TESTING…" : "RUN SAFE SQL CHECK"} <ArrowUpRight size={16}/></button></div>
+      <label className="authorisation-check"><input type="checkbox" checked={authorised} onChange={e=>setAuthorised(e.target.checked)} required/><span><b>PERMISSION CONFIRMATION</b><small>I am authorized to assess this application and its query parameters.</small></span></label>
+    </form>
+    {error && <div className="feedback error" role="alert">{error}</div>}
+    {result && <div className="assessment-results"><div className="result-heading"><div><div className="eyebrow">SQL REPORT / {result.result?.target}</div><h4>Query handling indicators</h4><small className="report-context">Signals are indicators only, not proof of exploitability.</small></div><Status value={result.status}/></div>
+      <div className="result-checks"><div><b>Parameters tested</b><small>{result.result?.summary?.parameters_tested ?? 0}</small></div><div><b>Database error signals</b><small>{result.result?.summary?.database_error_signals ?? 0}</small></div><div><b>Requests sent</b><small>{result.result?.request_policy?.requests ?? 0}</small></div></div>
+      <div className="header-results">{(result.result?.findings || []).map((item,i)=><div key={i}><Status value={item.status}/><b>{item.parameter}</b><small>{item.signal} · HTTP {item.baseline_http_status} → {item.probe_http_status}</small>{item.database_error_signatures?.length > 0 && <small>{item.database_error_signatures.join(", ")}</small>}</div>)}</div>
+      <p className="micro-note"><Lock size={12}/> Read-only GET probes only. No schema enumeration or extraction. Verify any signal manually in an authorized staging environment.</p>
+    </div>}
+  </div>;
+}
+
 export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [active, setActive] = useState("home");
@@ -115,7 +155,7 @@ export default function App() {
   const coreLabel = coreStatus === "online" ? "CORE STATUS: ONLINE" : coreStatus === "offline" ? "CORE STATUS: OFFLINE" : "CORE STATUS: CONNECTING";
   return <div className="site-shell">
     <header className="site-header"><a className="wordmark" href="#home" onClick={e=>{e.preventDefault();go("home")}}><span className="wordmark-symbol">X</span><span>HACK<span className="wordmark-dash">-</span>X<small>BY HACKERX</small></span></a>
-      <nav className={menuOpen ? "nav-open" : ""}><button onClick={()=>go("home")}>OVERVIEW</button><button onClick={()=>go("modules")}>CAPABILITIES</button><button onClick={()=>go("recon")}>X-RECON</button><button onClick={()=>go("sql")}>X-SQL</button><button onClick={()=>go("principles")}>OUR APPROACH</button></nav>
+      <nav className={menuOpen ? "nav-open" : ""}><button onClick={()=>go("home")}>OVERVIEW</button><button onClick={()=>go("modules")}>CAPABILITIES</button><button onClick={()=>go("recon")}>X-RECON</button><button onClick={()=>go("sql")}>X-SQL</button><button onClick={()=>go("sql")}>X-SQL</button><button onClick={()=>go("principles")}>OUR APPROACH</button></nav>
       <div className="header-right"><span className={`core-state core-${coreStatus}`}><i/> {coreLabel}</span><button className="header-cta" onClick={()=>go("recon")}>OPEN X-RECON <ArrowUpRight size={15}/></button><button className="mobile-menu" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Toggle navigation">{menuOpen ? <X/> : <Menu/>}</button></div>
     </header>
     <main id="home">
@@ -133,6 +173,7 @@ export default function App() {
         <div className="capability-list">{modules.map(({id,code,name,title,desc,icon:Icon,state})=><article className="capability" key={id} onClick={()=>(id==="recon"||id==="sql")&&go(id)}><div className="cap-number">{code}</div><div className="cap-icon"><Icon size={21}/></div><div className="cap-copy"><div className="cap-name">{name}</div><h3>{title}</h3><p>{desc}</p></div><div className="cap-state"><i className={state==="AVAILABLE"?"state-live":""}/>{state}</div><button className="cap-arrow" onClick={e=>{e.stopPropagation();(id==="recon"||id==="sql")?go(id):null}} aria-label={id==="recon"?"Open X-Recon":"Module coming soon"}><ArrowUpRight size={19}/></button></article>)}</div>
       </section>
       <section className="recon-section reveal" id="recon"><div className="recon-heading-block"><div className="section-kicker"><span>MODULE 01 / AVAILABLE NOW</span><span>AUTHORISATION FIRST</span></div><h2>Begin with<br/><em>what you own.</em></h2><p>X-Recon is open to everyone and begins with rate-limited, read-only TLS and security-header checks. No account or ownership verification is required.</p></div><ReconWorkspace/></section>
+      <section className="recon-section reveal" id="sql"><div className="recon-heading-block"><div className="section-kicker"><span>MODULE 02 / AVAILABLE NOW</span><span>BOUNDED ACTIVE CHECKS</span></div><h2>Test inputs.<br/><em>Protect data.</em></h2><p>X-SQL checks existing HTTPS query parameters for common database error disclosures using low-impact, non-destructive requests.</p></div><SqlProbeWorkspace/></section>
       <section className="closing reveal"><div className="closing-mark">X</div><div><div className="eyebrow">HACK-X / BY HACKERX (AETHOENEIX)</div><h2>Think clearly.<br/><em>Secure confidently.</em></h2></div><button onClick={()=>go("recon")}>START EXPLORING <ArrowUpRight size={17}/></button></section>
     </main>
     <footer className="site-footer"><a className="footer-brand" href="#home" onClick={e=>{e.preventDefault();go("home")}}>HACK<span>-X</span></a><span>CYBERSECURITY, REIMAGINED.</span><span>© 2026 HACK-X</span></footer>
