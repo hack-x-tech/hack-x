@@ -73,7 +73,7 @@ class ActiveWebAssessmentService
             'summary' => [
                 'status' => $status,
                 'checks_count' => count($flatStatuses),
-                'findings_count' => count(array_filter($flatStatuses, fn ($s) => $s !== 'pass')),
+                'findings_count' => count(array_filter($flatStatuses, fn ($s) => in_array($s, ['warn', 'fail'], true))),
             ],
             'checks' => $checks,
             'public_files' => $publicFiles,
@@ -113,7 +113,7 @@ class ActiveWebAssessmentService
             return ['status' => 'warn', 'label' => 'HTTP methods', 'reason' => 'State-changing methods are advertised. Confirm that they are required and protected.', 'methods' => $methods];
         }
         if ($allow === '') {
-            return ['status' => 'warn', 'label' => 'HTTP methods', 'reason' => 'The server did not disclose an Allow header to this OPTIONS request.'];
+            return ['status' => 'info', 'label' => 'HTTP methods', 'reason' => 'The server did not disclose an Allow header to this OPTIONS request.'];
         }
         return ['status' => 'pass', 'label' => 'HTTP methods', 'reason' => 'No unusual methods were advertised.', 'methods' => $methods];
     }
@@ -121,7 +121,7 @@ class ActiveWebAssessmentService
     private function checkCookies(array $setCookies): array
     {
         if ($setCookies === []) {
-            return ['status' => 'pass', 'label' => 'Cookie security', 'reason' => 'No cookies were set on the HEAD response; cookie attributes could not be assessed.'];
+            return ['status' => 'info', 'label' => 'Cookie security', 'reason' => 'No cookies were set on the HEAD response, so cookie attributes could not be assessed.'];
         }
 
         $issues = [];
