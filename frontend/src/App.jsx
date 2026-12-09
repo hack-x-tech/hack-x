@@ -163,7 +163,7 @@ function WebBaselineWorkspace() {
     </form>
     {error && <div className="feedback error" role="alert">{error}</div>}
     {result && <div className="assessment-results"><div className="result-heading"><div><div className="eyebrow">WEB REPORT / {result.domain}</div><h4>Application baseline</h4><small className="report-context">Configuration signals only; this scan does not establish that a site is compromised.</small></div><Status value={result.status}/></div>
-      <div className="header-results">{Object.entries(result.result?.checks || {}).flatMap(([group, value]) => Object.entries(value).map(([key,item]) => <div key={group+"-"+key}><Status value={item.status}/><b>{item.label || key.replaceAll("_"," ")}</b><small>{item.reason}</small></div>))}</div>
+      <div className="header-results">{Object.entries(result.result?.checks || {}).flatMap(([group, value]) => (value?.status ? [value] : Object.values(value || {})).map((item,key) => <div key={group+"-"+key}><Status value={item.status}/><b>{item.label || group.replaceAll("_"," ")}</b><small>{item.reason}</small></div>))}</div>
       <p className="micro-note"><Lock size={12}/> HEAD and OPTIONS only. Redirects are not followed; private and internal IP ranges are blocked.</p>
     </div>}
   </div>;
@@ -193,7 +193,7 @@ export default function App() {
   const coreLabel = coreStatus === "online" ? "CORE STATUS: ONLINE" : coreStatus === "offline" ? "CORE STATUS: OFFLINE" : "CORE STATUS: CONNECTING";
   return <div className="site-shell">
     <header className="site-header"><a className="wordmark" href="#home" onClick={e=>{e.preventDefault();go("home")}}><span className="wordmark-symbol">X</span><span>HACK<span className="wordmark-dash">-</span>X<small>BY HACKERX</small></span></a>
-      <nav className={menuOpen ? "nav-open" : ""}><button onClick={()=>go("home")}>OVERVIEW</button><button onClick={()=>go("modules")}>CAPABILITIES</button><button onClick={()=>go("recon")}>X-RECON</button><button onClick={()=>go("sql")}>X-SQL</button><button onClick={()=>go("web")}>X-WEB</button><button onClick={()=>go("sql")}>X-SQL</button><button onClick={()=>go("principles")}>OUR APPROACH</button></nav>
+      <nav className={menuOpen ? "nav-open" : ""}><button onClick={()=>go("home")}>OVERVIEW</button><button onClick={()=>go("modules")}>CAPABILITIES</button><button onClick={()=>go("recon")}>X-RECON</button><button onClick={()=>go("sql")}>X-SQL</button><button onClick={()=>go("web")}>X-WEB</button><button onClick={()=>go("principles")}>OUR APPROACH</button></nav>
       <div className="header-right"><span className={`core-state core-${coreStatus}`}><i/> {coreLabel}</span><button className="header-cta" onClick={()=>go("recon")}>OPEN X-RECON <ArrowUpRight size={15}/></button><button className="mobile-menu" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Toggle navigation">{menuOpen ? <X/> : <Menu/>}</button></div>
     </header>
     <main id="home">
