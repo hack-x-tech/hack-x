@@ -90,7 +90,7 @@ class ActiveWebAssessmentService
         $allowCredentials = strtolower($headers['access-control-allow-credentials'] ?? '') === 'true';
 
         if ($allowOrigin === '*' && $allowCredentials) {
-            return ['status' => 'fail', 'label' => 'CORS policy', 'reason' => 'Wildcard origin and credential allowance were both returned.'];
+            return ['status' => 'warn', 'label' => 'CORS policy', 'reason' => 'Wildcard origin and credential allowance were both returned. Browsers reject this combination, but review the server policy.'];
         }
         if ($allowOrigin === '*') {
             return ['status' => 'warn', 'label' => 'CORS policy', 'reason' => 'The response allows any origin. Review whether public cross-origin access is intended.'];
@@ -103,11 +103,11 @@ class ActiveWebAssessmentService
 
     private function checkMethods(string $allow): array
     {
-        $methods = array_values(array_filter(array_map('trim', explode(',', strtoupper($allow))));
+        $methods = array_values(array_filter(array_map('trim', explode(',', strtoupper($allow)))));
         $dangerous = array_values(array_intersect($methods, ['TRACE', 'CONNECT', 'PUT', 'DELETE']));
 
         if (in_array('TRACE', $methods, true) || in_array('CONNECT', $methods, true)) {
-            return ['status' => 'fail', 'label' => 'HTTP methods', 'reason' => 'The Allow header advertises TRACE or CONNECT. Disable methods that are not required.', 'methods' => $methods];
+            return ['status' => 'warn', 'label' => 'HTTP methods', 'reason' => 'The Allow header advertises TRACE or CONNECT. Disable methods that are not required.', 'methods' => $methods];
         }
         if ($dangerous !== []) {
             return ['status' => 'warn', 'label' => 'HTTP methods', 'reason' => 'State-changing methods are advertised. Confirm that they are required and protected.', 'methods' => $methods];
