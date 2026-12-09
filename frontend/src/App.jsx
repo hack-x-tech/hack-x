@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Activity, ArrowUpRight, Check, ChevronDown, Copy, Fingerprint, Globe2, Lock, LockKeyhole, Menu, Network, Radar, ScanSearch, Shield, ShieldCheck, X } from "lucide-react";
 
-const API = (import.meta.env.VITE_API_BASE || "https://hackx-backend-qaak.onrender.com").replace(/\/+$/, "");
+const API = (import.meta.env.VITE_API_BASE || "").replace(/\/+$/, "");
 
 const modules = [
   { id: "recon", code: "01", name: "X-RECON", title: "Know your perimeter.", desc: "Map your authorised digital footprint. Verify domain ownership, inspect DNS posture and review exposed security signals.", icon: Radar, state: "AVAILABLE" },
@@ -59,47 +59,27 @@ function Status({ value }) {
 
 function ReconWorkspace() {
   const [domain, setDomain] = useState("");
-  const [stage, setStage] = useState("idle");
-  const [verification, setVerification] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [tlsBusy, setTlsBusy] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   const [result, setResult] = useState(null);
 
-  function reset() { setStage("idle"); setVerification(null); setError(""); setMessage(""); setResult(null); }
-  async function start(e) {
-    e.preventDefault(); setError(""); setMessage(""); setResult(null); setBusy(true);
+  async function assess(e) {
+    e.preventDefault();
+    setBusy(true); setError(""); setResult(null);
     try {
-      const data = await postJSON("/api/verification/start", { domain: domain.trim() });
-      setVerification(data); setStage(data.verified ? "verified" : "pending");
-    } catch (err) { setError(err.message || "Unable to reach the HACK-X core."); }
-    finally { setBusy(false); }
-  }
-  async function verify() {
-    setBusy(true); setError(""); setMessage("");
-    try {
-      const data = await postJSON("/api/verification/check", { domain: domain.trim() });
-      if (data.verified) setStage("verified");
-      else setMessage("The TXT record is not visible yet. DNS propagation may take a few minutes.");
-    } catch (err) { setError(err.message || "Verification failed."); }
-    finally { setBusy(false); }
-  }
-  async function assess() {
-    setTlsBusy(true); setError(""); setResult(null);
-    try { setResult(await postJSON("/api/assess/tls-hygiene", { domain: domain.trim() })); }
-    catch (err) { setError(err.message || "Assessment failed."); }
-    finally { setTlsBusy(false); }
+      setResult(await postJSON("/api/assess/tls-hygiene", { domain: domain.trim() }));
+    } catch (err) {
+      setError(err.message || "Assessment failed.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return <div className="recon-workspace">
     <div className="workspace-topline"><div><span className="live-indicator"/> MODULE 01 <span className="topline-divider">/</span> X-RECON</div><span className="workspace-mode">PASSIVE ASSESSMENT</span></div>
-    <div className="workspace-intro"><div><div className="eyebrow">DOMAIN INTELLIGENCE</div><h3>Start with a target.</h3><p>Enter a domain you own or are authorised to assess. HACK-X verifies control before running its passive checks.</p></div><div className="workspace-icon"><Radar size={28}/></div></div>
-    <div className="progress-line"><span className={stage !== "idle" ? "complete" : "active"}>01 <b>OWNERSHIP</b></span><i/><span className={stage === "verified" ? "active" : ""}>02 <b>ASSESSMENT</b></span><i/><span className={result ? "complete" : ""}>03 <b>RESULTS</b></span></div>
-    {stage === "idle" && <form onSubmit={start} className="target-form"><label htmlFor="target-domain">TARGET DOMAIN</label><div className="target-input"><Globe2 size={18}/><input id="target-domain" value={domain} onChange={e=>setDomain(e.target.value)} placeholder="your-domain.com" required autoComplete="off" spellCheck="false"/><button type="submit" disabled={busy}>{busy ? "PREPARING…" : "VERIFY DOMAIN"} <ArrowUpRight size={16}/></button></div><p className="micro-note"><Lock size={12}/> Ownership verification is required before assessment. Only publishable DNS proof is accepted.</p></form>}
-    {stage === "pending" && verification && <div className="verification-panel"><p>Add this DNS TXT record to <b>{domain.trim()}</b>, then return to verify ownership.</p><div className="record-grid"><div><label>TYPE</label><CopyField value="TXT"/></div><div><label>HOST / NAME</label><CopyField value={verification.record_name}/></div><div className="full"><label>RECORD VALUE</label><CopyField value={verification.record_value}/></div></div><div className="form-actions"><button className="solid-button" onClick={verify} disabled={busy}>{busy ? "CHECKING…" : "VERIFY OWNERSHIP"} <ArrowUpRight size={15}/></button><button className="quiet-button" onClick={reset}>Change target</button></div></div>}
-    {stage === "verified" && <div className="verified-panel"><div className="verified-title"><ShieldCheck size={18}/> CONTROL CONFIRMED <span>{domain.trim()}</span></div><p>Your domain is verified. You can now run the passive TLS and security-header assessment.</p><div className="form-actions"><button className="solid-button" onClick={assess} disabled={tlsBusy}>{tlsBusy ? "ASSESSING…" : "RUN TLS ASSESSMENT"} <ArrowUpRight size={15}/></button><button className="quiet-button" onClick={reset}>New target</button></div></div>}
-    {error && <div className="feedback error" role="alert">{error}</div>}{message && <div className="feedback" role="status">{message}</div>}
+    <div className="workspace-intro"><div><div className="eyebrow">DOMAIN INTELLIGENCE</div><h3>Go straight to the point.</h3><p>Enter a public domain to review its TLS certificate, HTTPS redirect and security headers. No DNS ownership session or intrusive testing.</p></div><div className="workspace-icon"><Radar size={28}/></div></div>
+    <form onSubmit={assess} className="target-form"><label htmlFor="target-domain">TARGET DOMAIN</label><div className="target-input"><Globe2 size={18}/><input id="target-domain" value={domain} onChange={e=>setDomain(e.target.value)} placeholder="example.com" required autoComplete="off" spellCheck="false"/><button type="submit" disabled={busy}>{busy ? "ASSESSING…" : "RUN ASSESSMENT"} <ArrowUpRight size={16}/></button></div><p className="micro-note"><Lock size={12}/> Passive, read-only checks against publicly reachable domains. Only assess systems you own or are authorised to review.</p></form>
+    {error && <div className="feedback error" role="alert">{error}</div>}
     {result && <div className="assessment-results"><div className="result-heading"><div><div className="eyebrow">ASSESSMENT REPORT</div><h4>Security posture</h4></div><Status value={result.status}/></div>
       {result.result?.error ? <p>{result.result.error}</p> : <><div className="result-checks"><div><Status value={result.result.certificate.status}/><b>Certificate</b><small>{result.result.certificate.reason}</small></div><div><Status value={result.result.redirect.status}/><b>HTTPS redirect</b><small>{result.result.redirect.reason}</small></div><div><Status value={result.result.headers.score >= 80 ? "pass" : result.result.headers.score >= 50 ? "warn" : "fail"}/><b>Security headers · {result.result.headers.score}/100</b></div></div><div className="header-results">{Object.values(result.result.headers.checks).map((item,i)=><div key={i}><Status value={item.status}/><b>{item.label}</b><small>{item.reason}</small></div>)}</div></>}
       <p className="micro-note">Passive, read-only checks only. This is not a penetration test.</p></div>}
