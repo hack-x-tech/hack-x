@@ -21,7 +21,7 @@ services:
       - key: APP_DEBUG
         value: "false"
       - key: FRONTEND_ORIGINS
-        value: https://hackx-frontend.onrender.com
+        value: "https://hackx-frontend.onrender.com https://hackx0.qd.je"
       - key: HACKX_VERIFICATION_TTL_MINUTES
         value: "60"
 
