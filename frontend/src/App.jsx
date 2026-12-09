@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Activity, ArrowUpRight, Check, ChevronDown, Copy, Fingerprint, Globe2, Lock, LockKeyhole, Menu, Network, Radar, ScanSearch, Shield, ShieldCheck, X } from "lucide-react";
+import { Activity, ArrowUpRight, BadgeCheck, Building2, Check, ChevronDown, Copy, Fingerprint, Globe2, Landmark, Lock, LockKeyhole, LogIn, LogOut, Menu, Network, Radar, ScanSearch, Shield, ShieldCheck, UserPlus, Users, X } from "lucide-react";
 
 const API = "";
 
@@ -19,7 +19,7 @@ async function requestJSON(path, options = {}) {
     const response = await fetch(`${API}${path}`, {
       ...options,
       signal: controller.signal,
-      headers: { Accept: "application/json", ...(options.headers || {}) },
+      headers: { Accept: "application/json", ...(localStorage.getItem("hackx_token") ? { Authorization: `Bearer ${localStorage.getItem("hackx_token")}` } : {}), ...(options.headers || {}) },
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
@@ -87,10 +87,76 @@ function ReconWorkspace() {
   </div>;
 }
 
+
+function AccountWorkspace({ user, onAuth, onLogout }) {
+  const [mode, setMode] = useState("register");
+  const [accountType, setAccountType] = useState("individual");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [passwordConfirmation, setPasswordConfirmation] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  async function submit(e) {
+    e.preventDefault(); setBusy(true); setError(""); setNotice("");
+    try {
+      const path = mode === "register" ? "/api/auth/register" : "/api/auth/login";
+      const payload = mode === "register"
+        ? { name, email, password, password_confirmation: passwordConfirmation, account_type: accountType }
+        : { email, password };
+      const data = await postJSON(path, payload);
+      if (data.token) localStorage.setItem("hackx_token", data.token);
+      if (data.user) onAuth(data.user);
+      setNotice(data.message || "Account request received.");
+      setPassword(""); setPasswordConfirmation("");
+    } catch (err) { setError(err.message || "Authentication failed."); }
+    finally { setBusy(false); }
+  }
+
+  if (user) {
+    const pending = user.access_status !== "active";
+    const accountLabel = user.account_type === "government" ? "GOVERNMENT" : user.account_type.toUpperCase();
+    return <div className="account-panel">
+      <div className="account-panel-top"><div><div className="eyebrow">YOUR HACK-X IDENTITY</div><h3>Welcome, {user.name.split(" ")[0]}.</h3><p>Your account is connected to the HACK-X workspace.</p></div><span className="account-symbol"><BadgeCheck size={25}/></span></div>
+      <div className="account-profile"><div><small>ACCOUNT TYPE</small><b>{accountLabel}</b></div><div><small>ACCESS STATUS</small><b className={pending ? "pending-text" : "active-text"}>{pending ? "VERIFICATION PENDING" : "ACTIVE · FREE"}</b></div><div><small>EMAIL</small><b>{user.email}</b></div></div>
+      {pending && <div className="account-notice"><Landmark size={17}/><span><b>Government access is not enabled.</b><small>Your application is pending. Government ID verification and manual approval must be completed before government-specific access is granted. The ID verification provider is not integrated yet; do not email or upload identity documents through this prototype.</small></span></div>}
+      {user.account_type === "individual" && <div className="account-notice"><ShieldCheck size={17}/><span><b>Individual access · Free</b><small>Your personal workspace is ready. Current available tools are shown in the capabilities section; active penetration testing is not enabled yet.</small></span></div>}
+      <button className="account-logout" onClick={onLogout}><LogOut size={14}/> SIGN OUT</button>
+    </div>;
+  }
+
+  return <div className="account-panel">
+    <div className="account-panel-top"><div><div className="eyebrow">HACK-X / ACCESS</div><h3>{mode === "register" ? "Create your identity." : "Welcome back."}</h3><p>{mode === "register" ? "Start with a free individual account. No payment details required." : "Sign in to continue to your workspace."}</p></div><span className="account-symbol">{mode === "register" ? <UserPlus size={25}/> : <LogIn size={25}/>}</span></div>
+    <div className="auth-switch"><button className={mode === "register" ? "selected" : ""} onClick={()=>{setMode("register");setError("");setNotice("");}}>CREATE ACCOUNT</button><button className={mode === "login" ? "selected" : ""} onClick={()=>{setMode("login");setError("");setNotice("");}}>SIGN IN</button></div>
+    <form className="account-form" onSubmit={submit}>
+      {mode === "register" && <>
+        <label>FULL NAME<input value={name} onChange={e=>setName(e.target.value)} placeholder="Your name" autoComplete="name" required maxLength={120}/></label>
+        <div className="account-type-label">CHOOSE YOUR ACCOUNT</div>
+        <div className="account-types">
+          <button type="button" className={accountType==="individual"?"chosen":""} onClick={()=>setAccountType("individual")}><Users size={17}/><b>Individual</b><small>Free · Open registration</small></button>
+          <button type="button" className="restricted" onClick={()=>{setAccountType("organization");setError("Organization registration is restricted for now.");}}><Building2 size={17}/><b>Organization</b><small>Restricted · Coming later</small></button>
+          <button type="button" className={accountType==="government"?"chosen":""} onClick={()=>setAccountType("government")}><Landmark size={17}/><b>Government</b><small>ID verification required</small></button>
+        </div>
+        {accountType === "government" && <div className="account-notice"><Lock size={15}/><span><b>Government applications require verification.</b><small>You'll receive a pending account only. Government ID verification and manual approval are not yet integrated, so privileged access will remain locked.</small></span></div>}
+      </>}
+      <label>EMAIL ADDRESS<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required/></label>
+      <label>PASSWORD<input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder={mode==="register"?"At least 12 characters":"Your password"} autoComplete={mode==="register"?"new-password":"current-password"} required minLength={mode==="register"?12:1}/></label>
+      {mode === "register" && <label>CONFIRM PASSWORD<input type="password" value={passwordConfirmation} onChange={e=>setPasswordConfirmation(e.target.value)} placeholder="Repeat your password" autoComplete="new-password" required minLength={12}/></label>}
+      <button className="account-submit" type="submit" disabled={busy || (mode==="register" && accountType==="organization")}>{busy ? "PLEASE WAIT…" : mode==="register" ? "CREATE FREE ACCOUNT" : "SIGN IN"} <ArrowUpRight size={15}/></button>
+    </form>
+    {error && <div className="feedback error" role="alert">{error}</div>}
+    {notice && <div className="feedback" role="status">{notice}</div>}
+    <p className="account-legal"><Lock size={12}/> By continuing, you agree to use HACK-X only for lawful activity and systems you own or are explicitly authorised to assess.</p>
+  </div>;
+}
+
 export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [active, setActive] = useState("home");
   const [coreStatus, setCoreStatus] = useState("checking");
+  const [user, setUser] = useState(null);
   useEffect(() => {
     const nodes = document.querySelectorAll(".reveal");
     if (!("IntersectionObserver" in window)) { nodes.forEach(node => node.classList.add("is-visible")); return; }
@@ -108,11 +174,12 @@ export default function App() {
     return () => { mounted = false; };
   }, []);
   const go = id => { setActive(id); setMenuOpen(false); document.getElementById(id)?.scrollIntoView({behavior:"smooth", block:"start"}); };
+  const signOut = async () => { try { await postJSON("/api/auth/logout", {}); } catch {} localStorage.removeItem("hackx_token"); setUser(null); };
   const coreLabel = coreStatus === "online" ? "CORE STATUS: ONLINE" : coreStatus === "offline" ? "CORE STATUS: OFFLINE" : "CORE STATUS: CONNECTING";
   return <div className="site-shell">
     <header className="site-header"><a className="wordmark" href="#home" onClick={e=>{e.preventDefault();go("home")}}><span className="wordmark-symbol">X</span><span>HACK<span className="wordmark-dash">-</span>X<small>BY HACKERX</small></span></a>
       <nav className={menuOpen ? "nav-open" : ""}><button onClick={()=>go("home")}>OVERVIEW</button><button onClick={()=>go("modules")}>CAPABILITIES</button><button onClick={()=>go("recon")}>X-RECON</button><button onClick={()=>go("principles")}>OUR APPROACH</button></nav>
-      <div className="header-right"><span className={`core-state core-${coreStatus}`}><i/> {coreLabel}</span><button className="header-cta" onClick={()=>go("recon")}>OPEN WORKSPACE <ArrowUpRight size={15}/></button><button className="mobile-menu" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Toggle navigation">{menuOpen ? <X/> : <Menu/>}</button></div>
+      <div className="header-right"><span className={`core-state core-${coreStatus}`}><i/> {coreLabel}</span><button className="header-cta" onClick={()=>go("account")}>{user ? "MY ACCOUNT" : "SIGN IN / JOIN"} <ArrowUpRight size={15}/></button><button className="mobile-menu" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Toggle navigation">{menuOpen ? <X/> : <Menu/>}</button></div>
     </header>
     <main id="home">
       <section className="hero">
@@ -125,7 +192,7 @@ export default function App() {
         <div className="hero-index"><span>01</span><i/> PLATFORM INTRODUCTION</div>
       </section>
       <section className="manifesto reveal" id="principles"><div className="manifesto-label">THE HACK-X APPROACH <span> / 001</span></div><div><h2>Security should feel<br/><em>within reach.</em></h2><p>Powerful tools. Clear decisions. Meaningful insight. HACK-X brings security research, assessment and protection into one considered environment — with you in control of every action.</p></div><div className="manifesto-aside"><span>01 — DISCOVER</span><span>02 — UNDERSTAND</span><span>03 — ACT WITH INTENT</span></div></section>
-      <section className="capabilities reveal" id="modules"><div className="section-kicker"><span>THE ECOSYSTEM</span><span>06 MODULES / ONE PLATFORM</span></div><div className="section-title-row"><h2>One platform.<br/><em>Multiple perspectives.</em></h2><p>Purpose-built workspaces for different parts of the security journey. Start with reconnaissance and expand as the platform grows.</p></div>
+      <section className="account-section reveal" id="account"><div className="account-heading"><div className="section-kicker"><span>YOUR ACCESS / 002</span><span>INDIVIDUAL ACCESS IS FREE</span></div><h2>Make it<br/><em>personal.</em></h2><p>One identity for your security workspace. Choose the access tier that fits your role.</p><div className="account-access-list"><span><Users size={14}/> INDIVIDUAL / OPEN & FREE</span><span><Building2 size={14}/> ORGANIZATION / RESTRICTED</span><span><Landmark size={14}/> GOVERNMENT / ID CHECK</span></div></div><AccountWorkspace user={user} onAuth={setUser} onLogout={signOut}/></section><section className="capabilities reveal" id="modules"><div className="section-kicker"><span>THE ECOSYSTEM</span><span>06 MODULES / ONE PLATFORM</span></div><div className="section-title-row"><h2>One platform.<br/><em>Multiple perspectives.</em></h2><p>Purpose-built workspaces for different parts of the security journey. Start with reconnaissance and expand as the platform grows.</p></div>
         <div className="capability-list">{modules.map(({id,code,name,title,desc,icon:Icon,state})=><article className="capability" key={id} onClick={()=>id==="recon"&&go("recon")}><div className="cap-number">{code}</div><div className="cap-icon"><Icon size={21}/></div><div className="cap-copy"><div className="cap-name">{name}</div><h3>{title}</h3><p>{desc}</p></div><div className="cap-state"><i className={state==="AVAILABLE"?"state-live":""}/>{state}</div><button className="cap-arrow" onClick={e=>{e.stopPropagation();id==="recon"?go("recon"):null}} aria-label={id==="recon"?"Open X-Recon":"Module coming soon"}><ArrowUpRight size={19}/></button></article>)}</div>
       </section>
       <section className="recon-section reveal" id="recon"><div className="recon-heading-block"><div className="section-kicker"><span>MODULE 01 / AVAILABLE NOW</span><span>AUTHORISATION FIRST</span></div><h2>Begin with<br/><em>what you own.</em></h2><p>X-Recon currently performs passive TLS and security-header checks. Intrusive testing will require an account, defined target scope, documented permission and a separate confirmation before execution.</p></div><ReconWorkspace/></section>
