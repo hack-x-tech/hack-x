@@ -1,32 +1,23 @@
 import React, { useState } from "react";
-import {
-  Activity, ArrowUpRight, Bell, ChevronRight, CircleHelp, Command,
-  Fingerprint, Globe2, LayoutDashboard, LockKeyhole, Network,
-  Radar, ScanSearch, Settings2, Shield, ShieldCheck,
-  Copy, Check, Lock, Menu, X
-} from "lucide-react";
+import { Activity, ArrowUpRight, Check, ChevronDown, Copy, Fingerprint, Globe2, Lock, LockKeyhole, Menu, Network, Radar, ScanSearch, Shield, ShieldCheck, X } from "lucide-react";
 
 const API = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
 
 const modules = [
-  { name: "X-Recon", desc: "Ownership-verified TLS & security-header hygiene", icon: Radar, tag: "AVAILABLE", color: "violet" },
-  { name: "X-Scan", desc: "Defensive vulnerability assessment", icon: ScanSearch, tag: "PLANNED", color: "blue" },
-  { name: "X-Network", desc: "Network visibility and monitoring", icon: Network, tag: "PLANNED", color: "cyan" },
-  { name: "X-Threat", desc: "Threat intelligence and indicators", icon: Shield, tag: "PLANNED", color: "amber" },
-  { name: "X-Forensics", desc: "Evidence and security-log analysis", icon: Fingerprint, tag: "PLANNED", color: "pink" },
-  { name: "X-Privacy", desc: "Privacy guidance and session controls", icon: LockKeyhole, tag: "PLANNED", color: "green" },
+  { id: "recon", code: "01", name: "X-RECON", title: "Know your perimeter.", desc: "Map your authorised digital footprint. Verify domain ownership, inspect DNS posture and review exposed security signals.", icon: Radar, state: "AVAILABLE" },
+  { id: "web", code: "02", name: "X-WEB", title: "Test the surface.", desc: "A focused workspace for application and API security assessments.", icon: ScanSearch, state: "IN DEVELOPMENT" },
+  { id: "network", code: "03", name: "X-NETWORK", title: "See the connections.", desc: "Understand network exposure, service visibility and infrastructure configuration.", icon: Network, state: "IN DEVELOPMENT" },
+  { id: "threat", code: "04", name: "X-THREAT", title: "Connect the signals.", desc: "Explore indicators, threat context and security intelligence.", icon: Shield, state: "IN DEVELOPMENT" },
+  { id: "forensics", code: "05", name: "X-FORENSICS", title: "Follow the evidence.", desc: "Organise security events, evidence and investigation notes.", icon: Fingerprint, state: "IN DEVELOPMENT" },
+  { id: "privacy", code: "06", name: "X-PRIVACY", title: "Take back control.", desc: "Understand privacy exposure and strengthen your connection hygiene.", icon: LockKeyhole, state: "IN DEVELOPMENT" },
 ];
 
 async function postJSON(path, body) {
-  const response = await fetch(`${API}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  const response = await fetch(`${API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const msg = data?.errors ? Object.values(data.errors).flat().join(" ") : (data?.message || "Request failed.");
-    throw new Error(msg);
+    const message = data?.errors ? Object.values(data.errors).flat().join(" ") : (data?.message || "Request failed.");
+    throw new Error(message);
   }
   return data;
 }
@@ -34,222 +25,91 @@ async function postJSON(path, body) {
 function CopyField({ value }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
-    try { await navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 1800); }
-    catch { /* clipboard unavailable; value is still visible and selectable */ }
+    try { await navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch {}
   }
-  return (
-    <div className="record-field">
-      <code>{value}</code>
-      <button type="button" className="copy-btn" onClick={copy} aria-label="Copy to clipboard">
-        {copied ? <Check size={14} /> : <Copy size={14} />}
-      </button>
-    </div>
-  );
+  return <div className="record-field"><code>{value}</code><button type="button" onClick={copy} aria-label="Copy value">{copied ? <Check size={14}/> : <Copy size={14}/>}</button></div>;
 }
 
-function StatusPill({ status }) {
-  const label = { pass: "PASS", warn: "WARN", fail: "FAIL", error: "ERROR" }[status] || status.toUpperCase();
-  return <span className={`status-pill status-${status}`}>{label}</span>;
+function Status({ value }) {
+  const key = String(value || "unknown").toLowerCase();
+  return <span className={`status status-${key}`}>{key.toUpperCase()}</span>;
 }
 
-function ReconModule() {
+function ReconWorkspace() {
   const [domain, setDomain] = useState("");
-  const [stage, setStage] = useState("idle"); // idle | pending | verified
+  const [stage, setStage] = useState("idle");
   const [verification, setVerification] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [checkMsg, setCheckMsg] = useState("");
-  const [tlsResult, setTlsResult] = useState(null);
   const [tlsBusy, setTlsBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [result, setResult] = useState(null);
 
-  function reset() {
-    setStage("idle"); setVerification(null); setError(""); setCheckMsg(""); setTlsResult(null);
-  }
-
-  async function startVerification(e) {
-    e.preventDefault();
-    setError(""); setCheckMsg(""); setTlsResult(null);
-    if (!domain.trim()) return;
-    setBusy(true);
+  function reset() { setStage("idle"); setVerification(null); setError(""); setMessage(""); setResult(null); }
+  async function start(e) {
+    e.preventDefault(); setError(""); setMessage(""); setResult(null); setBusy(true);
     try {
       const data = await postJSON("/api/verification/start", { domain: domain.trim() });
-      setVerification(data);
-      setStage(data.verified ? "verified" : "pending");
-    } catch (err) {
-      setError(err.message || "Could not reach the HACK-X backend. Is it running?");
-    } finally { setBusy(false); }
+      setVerification(data); setStage(data.verified ? "verified" : "pending");
+    } catch (err) { setError(err.message || "Unable to reach the HACK-X core."); }
+    finally { setBusy(false); }
   }
-
-  async function checkVerification() {
-    setError(""); setCheckMsg(""); setBusy(true);
+  async function verify() {
+    setBusy(true); setError(""); setMessage("");
     try {
       const data = await postJSON("/api/verification/check", { domain: domain.trim() });
-      if (data.verified) { setStage("verified"); setCheckMsg(""); }
-      else setCheckMsg("That TXT record isn't visible yet. DNS changes can take a few minutes to propagate — try again shortly.");
-    } catch (err) {
-      setError(err.message || "Verification check failed.");
-    } finally { setBusy(false); }
+      if (data.verified) setStage("verified");
+      else setMessage("The TXT record is not visible yet. DNS propagation may take a few minutes.");
+    } catch (err) { setError(err.message || "Verification failed."); }
+    finally { setBusy(false); }
+  }
+  async function assess() {
+    setTlsBusy(true); setError(""); setResult(null);
+    try { setResult(await postJSON("/api/assess/tls-hygiene", { domain: domain.trim() })); }
+    catch (err) { setError(err.message || "Assessment failed."); }
+    finally { setTlsBusy(false); }
   }
 
-  async function runTlsHygiene() {
-    setError(""); setTlsBusy(true); setTlsResult(null);
-    try {
-      const data = await postJSON("/api/assess/tls-hygiene", { domain: domain.trim() });
-      setTlsResult(data);
-    } catch (err) {
-      setError(err.message || "Assessment failed.");
-    } finally { setTlsBusy(false); }
-  }
-
-  return (
-    <section className="recon-card">
-      <div className="recon-heading">
-        <div className="module-icon"><Radar size={20} /></div>
-        <div><b>X-Recon</b><small>Ownership-verified TLS & security-header hygiene</small></div>
-        <span className="available-pill">AVAILABLE</span>
-      </div>
-
-      <div className="step-rail">
-        <span className={`step ${stage !== "idle" ? "done" : "current"}`}>1. Verify ownership</span>
-        <span className={`step ${stage === "verified" ? (tlsResult ? "done" : "current") : ""}`}>2. Run assessment</span>
-      </div>
-
-      {stage === "idle" && (
-        <form onSubmit={startVerification}>
-          <label htmlFor="domain">TARGET DOMAIN</label>
-          <div className="input-wrap">
-            <Globe2 size={18} />
-            <input id="domain" value={domain} onChange={e => setDomain(e.target.value)} placeholder="example.com" required autoComplete="off" spellCheck="false" />
-            <button type="submit" disabled={busy}>{busy ? "Working..." : "Start verification"} <ArrowUpRight size={16} /></button>
-          </div>
-          <p className="result-note"><Lock size={11} style={{ verticalAlign: "-2px", marginRight: 5 }} />Every assessment requires proving control of the domain first, via a DNS record only its owner can publish.</p>
-        </form>
-      )}
-
-      {stage === "pending" && verification && (
-        <div className="verify-box">
-          <p className="result-note">Add this DNS TXT record to <b>{domain.trim()}</b>, then confirm below. DNS changes can take a few minutes to appear.</p>
-          <div className="record-grid">
-            <div><small>RECORD TYPE</small><CopyField value="TXT" /></div>
-            <div><small>HOST / NAME</small><CopyField value={verification.record_name} /></div>
-            <div className="record-grid-full"><small>VALUE</small><CopyField value={verification.record_value} /></div>
-          </div>
-          <div className="verify-actions">
-            <button type="button" className="primary-btn" onClick={checkVerification} disabled={busy}>
-              {busy ? "Checking..." : "I've added it — verify now"}
-            </button>
-            <button type="button" className="ghost-btn" onClick={reset}>Change domain</button>
-          </div>
-          {checkMsg && <div className="hint-box">{checkMsg}</div>}
-        </div>
-      )}
-
-      {stage === "verified" && (
-        <div className="verify-box">
-          <div className="verified-banner"><ShieldCheck size={16} /> Ownership verified for <b>{domain.trim()}</b></div>
-          <div className="verify-actions">
-            <button type="button" className="primary-btn" onClick={runTlsHygiene} disabled={tlsBusy}>
-              {tlsBusy ? "Assessing..." : "Run TLS & header hygiene check"} <ArrowUpRight size={16} />
-            </button>
-            <button type="button" className="ghost-btn" onClick={reset}>Assess a different domain</button>
-          </div>
-        </div>
-      )}
-
-      {error && <div className="error-box">{error}</div>}
-
-      {tlsResult && (
-        <div className="result-box">
-          <div className="result-title"><ShieldCheck size={17} /> Assessment complete <StatusPill status={tlsResult.status} /><span>{new Date(tlsResult.created_at).toLocaleString()}</span></div>
-
-          {tlsResult.result?.error ? (
-            <p className="result-note">{tlsResult.result.error}</p>
-          ) : (
-            <>
-              <div className="check-row">
-                <StatusPill status={tlsResult.result.certificate.status} />
-                <div><b>Certificate</b><small>{tlsResult.result.certificate.reason}</small></div>
-              </div>
-              <div className="check-row">
-                <StatusPill status={tlsResult.result.redirect.status} />
-                <div><b>HTTP → HTTPS redirect</b><small>{tlsResult.result.redirect.reason}</small></div>
-              </div>
-              <div className="check-row">
-                <StatusPill status={tlsResult.result.headers.score >= 80 ? "pass" : tlsResult.result.headers.score >= 50 ? "warn" : "fail"} />
-                <div><b>Security headers — {tlsResult.result.headers.score}/100</b></div>
-              </div>
-              <div className="header-checks">
-                {Object.values(tlsResult.result.headers.checks).map((c, i) => (
-                  <div className="header-check" key={i}>
-                    <StatusPill status={c.status} /><span>{c.label}</span><small>{c.reason}</small>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-          <p className="result-note">Passive, read-only checks only — the same information any browser reads on a normal page load. This is not a penetration test.</p>
-        </div>
-      )}
-    </section>
-  );
+  return <div className="recon-workspace">
+    <div className="workspace-topline"><div><span className="live-indicator"/> MODULE 01 <span className="topline-divider">/</span> X-RECON</div><span className="workspace-mode">PASSIVE ASSESSMENT</span></div>
+    <div className="workspace-intro"><div><div className="eyebrow">DOMAIN INTELLIGENCE</div><h3>Start with a target.</h3><p>Enter a domain you own or are authorised to assess. HACK-X verifies control before running its passive checks.</p></div><div className="workspace-icon"><Radar size={28}/></div></div>
+    <div className="progress-line"><span className={stage !== "idle" ? "complete" : "active"}>01 <b>OWNERSHIP</b></span><i/><span className={stage === "verified" ? "active" : ""}>02 <b>ASSESSMENT</b></span><i/><span className={result ? "complete" : ""}>03 <b>RESULTS</b></span></div>
+    {stage === "idle" && <form onSubmit={start} className="target-form"><label htmlFor="target-domain">TARGET DOMAIN</label><div className="target-input"><Globe2 size={18}/><input id="target-domain" value={domain} onChange={e=>setDomain(e.target.value)} placeholder="your-domain.com" required autoComplete="off" spellCheck="false"/><button type="submit" disabled={busy}>{busy ? "PREPARING…" : "VERIFY DOMAIN"} <ArrowUpRight size={16}/></button></div><p className="micro-note"><Lock size={12}/> Ownership verification is required before assessment. Only publishable DNS proof is accepted.</p></form>}
+    {stage === "pending" && verification && <div className="verification-panel"><p>Add this DNS TXT record to <b>{domain.trim()}</b>, then return to verify ownership.</p><div className="record-grid"><div><label>TYPE</label><CopyField value="TXT"/></div><div><label>HOST / NAME</label><CopyField value={verification.record_name}/></div><div className="full"><label>RECORD VALUE</label><CopyField value={verification.record_value}/></div></div><div className="form-actions"><button className="solid-button" onClick={verify} disabled={busy}>{busy ? "CHECKING…" : "VERIFY OWNERSHIP"} <ArrowUpRight size={15}/></button><button className="quiet-button" onClick={reset}>Change target</button></div></div>}
+    {stage === "verified" && <div className="verified-panel"><div className="verified-title"><ShieldCheck size={18}/> CONTROL CONFIRMED <span>{domain.trim()}</span></div><p>Your domain is verified. You can now run the passive TLS and security-header assessment.</p><div className="form-actions"><button className="solid-button" onClick={assess} disabled={tlsBusy}>{tlsBusy ? "ASSESSING…" : "RUN TLS ASSESSMENT"} <ArrowUpRight size={15}/></button><button className="quiet-button" onClick={reset}>New target</button></div></div>}
+    {error && <div className="feedback error">{error}</div>}{message && <div className="feedback">{message}</div>}
+    {result && <div className="assessment-results"><div className="result-heading"><div><div className="eyebrow">ASSESSMENT REPORT</div><h4>Security posture</h4></div><Status value={result.status}/></div>
+      {result.result?.error ? <p>{result.result.error}</p> : <><div className="result-checks"><div><Status value={result.result.certificate.status}/><b>Certificate</b><small>{result.result.certificate.reason}</small></div><div><Status value={result.result.redirect.status}/><b>HTTPS redirect</b><small>{result.result.redirect.reason}</small></div><div><Status value={result.result.headers.score >= 80 ? "pass" : result.result.headers.score >= 50 ? "warn" : "fail"}/><b>Security headers · {result.result.headers.score}/100</b></div></div><div className="header-results">{Object.values(result.result.headers.checks).map((item,i)=><div key={i}><Status value={item.status}/><b>{item.label}</b><small>{item.reason}</small></div>)}</div></>}
+      <p className="micro-note">Passive, read-only checks only. This is not a penetration test.</p></div>}
+  </div>;
 }
 
 export default function App() {
-  const [active, setActive] = useState("Overview");
-  const [mobileOpen, setMobileOpen] = useState(false);
-
-  const nav = [
-    ["Overview", LayoutDashboard], ["Operations", Activity], ["Tools", Command],
-    ["Intelligence", Radar], ["Reports", ScanSearch]
-  ];
-
-  return (
-    <div className="shell">
-      <aside className={`sidebar ${mobileOpen ? "open" : ""}`}>
-        <div className="brand">
-          <div className="brand-mark">X</div>
-          <div><div className="brand-name">HACK<span>-X</span></div><div className="brand-sub">CYBER INTELLIGENCE</div></div>
-          <button className="mobile-close" onClick={() => setMobileOpen(false)}><X size={18} /></button>
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [active, setActive] = useState("home");
+  const go = id => { setActive(id); setMenuOpen(false); document.getElementById(id)?.scrollIntoView({behavior:"smooth", block:"start"}); };
+  return <div className="site-shell">
+    <header className="site-header"><a className="wordmark" href="#home" onClick={e=>{e.preventDefault();go("home")}}><span className="wordmark-symbol">X</span><span>HACK<span className="wordmark-dash">-</span>X<small>BY HACKERX</small></span></a>
+      <nav className={menuOpen ? "nav-open" : ""}><button onClick={()=>go("home")}>OVERVIEW</button><button onClick={()=>go("modules")}>CAPABILITIES</button><button onClick={()=>go("recon")}>X-RECON</button><button onClick={()=>go("principles")}>OUR APPROACH</button></nav>
+      <div className="header-right"><span className="core-state"><i/> CORE STATUS: READY</span><button className="header-cta" onClick={()=>go("recon")}>OPEN WORKSPACE <ArrowUpRight size={15}/></button><button className="mobile-menu" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Toggle navigation">{menuOpen ? <X/> : <Menu/>}</button></div>
+    </header>
+    <main id="home">
+      <section className="hero">
+        <div className="hero-copy"><div className="eyebrow"><span className="eyebrow-rule"/> AN INTEGRATED CYBERSECURITY PLATFORM <span className="eyebrow-index">EST. 2026</span></div>
+          <h1>See beyond.<br/><em>Stay ahead.</em></h1><p className="hero-lede">A different perspective on cybersecurity. Explore your digital footprint, understand exposure and take control of your security posture — all in one place.</p>
+          <div className="hero-actions"><button className="hero-primary" onClick={()=>go("recon")}>ENTER HACK-X <ArrowUpRight size={17}/></button><button className="hero-secondary" onClick={()=>go("modules")}>EXPLORE CAPABILITIES <ChevronDown size={15}/></button></div>
+          <div className="hero-footnote"><span className="live-indicator"/> BUILT FOR CLARITY. DESIGNED FOR CONTROL.</div>
         </div>
-        <div className="workspace-label">WORKSPACE</div>
-        <nav>{nav.map(([label, Icon]) => <button key={label} className={`nav-item ${active === label ? "selected" : ""}`} onClick={() => { setActive(label); setMobileOpen(false); }}><Icon size={17} /><span>{label}</span></button>)}</nav>
-        <div className="sidebar-bottom">
-          <div className="plan-card"><div className="plan-icon"></div><div><b>HACK-X Core</b><small>PHP / Laravel backend</small></div><span className="online-dot" /></div>
-          <button className="nav-item"><Settings2 size={17} /><span>Settings</span></button>
-          <button className="nav-item"><CircleHelp size={17} /><span>Help & documentation</span></button>
-          <div className="profile"><div className="avatar">HX</div><div><b>HackerX</b><small>AETHOENEIX</small></div><ChevronRight size={15} /></div>
-        </div>
-      </aside>
-
-      <main className="main">
-        <header className="topbar">
-          <button className="menu-toggle" onClick={() => setMobileOpen(true)}><Menu /></button>
-          <div className="breadcrumb">Workspace <ChevronRight size={14} /> <b>{active}</b></div>
-          <div className="top-actions"><span className="system-status"><i /> CORE ONLINE</span><button className="icon-button"><Bell size={17} /></button><div className="mini-avatar">HX</div></div>
-        </header>
-
-        <div className="content">
-          <section className="welcome">
-            <div><div className="eyebrow"><span className="eyebrow-line" /> SECURITY OPERATIONS PLATFORM</div><h1>{active === "Overview" ? <>See the bigger<br /><em>security picture.</em></> : active + "."}</h1><p>Your unified workspace for security intelligence, assessment and insight.</p></div>
-            <div className="welcome-orb"><div className="orb-ring ring-one" /><div className="orb-ring ring-two" /><div className="orb-core"><ShieldCheck size={32} /></div><span className="orb-point p1" /><span className="orb-point p2" /><span className="orb-point p3" /></div>
-          </section>
-
-          <section className="stats">
-            <div className="stat-card"><div className="stat-top"><span>ACTIVE OPERATIONS</span><Activity size={16} /></div><strong>00</strong><small>No active jobs</small></div>
-            <div className="stat-card"><div className="stat-top"><span>DOMAINS VERIFIED</span><Globe2 size={16} /></div><strong>—</strong><small>This session</small></div>
-            <div className="stat-card"><div className="stat-top"><span>SECURITY FINDINGS</span><Shield size={16} /></div><strong>—</strong><small>Awaiting assessments</small></div>
-            <div className="stat-card"><div className="stat-top"><span>CORE STATUS</span><Lock size={16} /></div><strong className="status-word">Ready</strong><small><i className="green-dot" /> API-connected foundation</small></div>
-          </section>
-
-          <section className="section-head"><div><div className="eyebrow">START HERE</div><h2>Domain assessment</h2><p>Prove control of a domain, then run a passive TLS and security-header hygiene check against it.</p></div><span className="section-count">MODULE 01 / 06</span></section>
-
-          <ReconModule />
-
-          <section className="section-head modules-head"><div><div className="eyebrow">HACK-X ECOSYSTEM</div><h2>Security modules</h2><p>A modular toolkit designed to grow with your security operations.</p></div></section>
-          <section className="module-grid">{modules.map(({ name, desc, icon: Icon, tag, color }) => <article className="module-card" key={name}><div className={`module-icon ${color}`}><Icon size={19} /></div><div className="module-card-title"><b>{name}</b><span className={tag === "AVAILABLE" ? "tag-live" : "tag-planned"}>{tag}</span></div><p>{desc}</p><div className="module-footer"><span>{tag === "AVAILABLE" ? "Open module" : "In development"}</span><ChevronRight size={15} /></div></article>)}</section>
-          <footer><span>HACK-X <b>BY HACKERX (AETHOENEIX)</b></span><span>CYBERSECURITY, REIMAGINED.</span></footer>
-        </div>
-      </main>
-    </div>
-  );
+        <div className="hero-art" aria-hidden="true"><div className="orbit orbit-a"/><div className="orbit orbit-b"/><div className="orbit orbit-c"/><div className="orbit-axis axis-a"/><div className="orbit-axis axis-b"/><div className="art-cross cross-a">+</div><div className="art-cross cross-b">+</div><div className="art-core"><div className="core-x">X</div><span>HACK-X / CORE</span></div><div className="art-coordinate coord-a">06° 27' N<br/>03° 23' E</div><div className="art-coordinate coord-b">SIGNAL / 001</div><div className="art-node node-a"/><div className="art-node node-b"/><div className="art-node node-c"/></div>
+        <div className="hero-index"><span>01</span><i/> PLATFORM INTRODUCTION</div>
+      </section>
+      <section className="manifesto" id="principles"><div className="manifesto-label">THE HACK-X APPROACH <span> / 001</span></div><div><h2>Security should feel<br/><em>within reach.</em></h2><p>Powerful tools. Clear decisions. Meaningful insight. HACK-X brings security research, assessment and protection into one considered environment — with you in control of every action.</p></div><div className="manifesto-aside"><span>01 — DISCOVER</span><span>02 — UNDERSTAND</span><span>03 — ACT WITH INTENT</span></div></section>
+      <section className="capabilities" id="modules"><div className="section-kicker"><span>THE ECOSYSTEM</span><span>06 MODULES / ONE PLATFORM</span></div><div className="section-title-row"><h2>One platform.<br/><em>Multiple perspectives.</em></h2><p>Purpose-built workspaces for different parts of the security journey. Start with reconnaissance and expand as the platform grows.</p></div>
+        <div className="capability-list">{modules.map(({id,code,name,title,desc,icon:Icon,state})=><article className="capability" key={id} onClick={()=>id==="recon"&&go("recon")}><div className="cap-number">{code}</div><div className="cap-icon"><Icon size={21}/></div><div className="cap-copy"><div className="cap-name">{name}</div><h3>{title}</h3><p>{desc}</p></div><div className="cap-state"><i className={state==="AVAILABLE"?"state-live":""}/>{state}</div><button className="cap-arrow" onClick={e=>{e.stopPropagation();id==="recon"?go("recon"):null}} aria-label={id==="recon"?"Open X-Recon":"Module coming soon"}><ArrowUpRight size={19}/></button></article>)}</div>
+      </section>
+      <section className="recon-section" id="recon"><div className="recon-heading-block"><div className="section-kicker"><span>MODULE 01 / AVAILABLE NOW</span><span>AUTHORISATION FIRST</span></div><h2>Begin with<br/><em>what you own.</em></h2><p>X-Recon starts with domain ownership verification, then performs passive TLS and security-header checks. No intrusive testing.</p></div><ReconWorkspace/></section>
+      <section className="closing"><div className="closing-mark">X</div><div><div className="eyebrow">HACK-X / BY HACKERX (AETHOENEIX)</div><h2>Think clearly.<br/><em>Secure confidently.</em></h2></div><button onClick={()=>go("recon")}>START EXPLORING <ArrowUpRight size={17}/></button></section>
+    </main>
+    <footer className="site-footer"><a className="footer-brand" href="#home" onClick={e=>{e.preventDefault();go("home")}}>HACK<span>-X</span></a><span>CYBERSECURITY, REIMAGINED.</span><span>© 2026 HACK-X</span></footer>
+  </div>;
 }
