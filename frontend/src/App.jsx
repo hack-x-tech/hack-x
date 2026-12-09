@@ -167,6 +167,12 @@ export default function App() {
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
+    if (!localStorage.getItem("hackx_token")) return;
+    let mounted = true;
+    requestJSON("/api/auth/me").then(data => { if (mounted) setUser(data.user); }).catch(() => { localStorage.removeItem("hackx_token"); });
+    return () => { mounted = false; };
+  }, []);
+  useEffect(() => {
     let mounted = true;
     requestJSON("/api/health")
       .then(() => mounted && setCoreStatus("online"))
