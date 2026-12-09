@@ -170,7 +170,7 @@ class ActiveWebAssessmentService
             'http' => [
                 'method' => $method,
                 'header' => implode("\r\n", $headers),
-                'timeout' => 6,
+                'timeout' => 2,
                 'follow_location' => 0,
                 'ignore_errors' => true,
                 'max_redirects' => 0,
