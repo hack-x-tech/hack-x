@@ -1,7 +1,4 @@
-# Build context for this Dockerfile is backend/ (Render rootDir: backend).
-# Installs Laravel's required PHP extensions, serves public/ with Apache,
-# and runs database migrations when the container starts.
-
+# Render build context is backend/ (rootDir: backend).
 FROM php:8.4-apache
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -14,8 +11,9 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/html
 
-# Install dependencies before copying the app for better Docker layer caching.
-COPY composer.json composer.lock ./
+# No composer.lock is committed yet. Composer resolves and writes a lockfile
+# during this image build; commit a lockfile later for fully reproducible builds.
+COPY composer.json ./
 RUN composer install --no-dev --no-scripts --no-interaction --prefer-dist --no-autoloader
 
 COPY . .
