@@ -21,6 +21,12 @@ fi
 mkdir -p database
 touch database/database.sqlite
 
+# Apache serves Laravel as www-data. SQLite needs write access to both the
+# database file and its parent directory (for journal/WAL files).
+chown -R www-data:www-data database
+chmod 775 database
+chmod 664 database/database.sqlite
+
 php artisan migrate --force
 
 exec apache2-foreground
