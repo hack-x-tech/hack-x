@@ -1,7 +1,7 @@
 <?php
 
-use App\\Http\\Controllers\\AssessmentController;
-use Illuminate\\Support\\Facades\\Route;
+use App\Http\Controllers\AssessmentController;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/health', function () {
     return response()->json(['service' => 'HACK-X API', 'status' => 'ok']);
