@@ -1,15 +1,15 @@
 import React, { useEffect, useState } from "react";
-import { ArrowUpRight, ChevronDown, Fingerprint, Globe2, Lock, LockKeyhole, Menu, Network, Radar, ScanSearch, Shield, X } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Copy, Check, Database, Fingerprint, Globe2, Lock, LockKeyhole, Menu, Network, Radar, ScanSearch, Shield, X } from "lucide-react";
 
 const API = "";
 
 const modules = [
   { id: "recon", code: "01", name: "X-RECON", title: "Know your perimeter.", desc: "Inspect public TLS posture, security headers and exposed security signals with read-only checks.", icon: Radar, state: "AVAILABLE" },
-  { id: "web", code: "02", name: "X-WEB", title: "Test the surface.", desc: "A focused workspace for application and API security assessments.", icon: ScanSearch, state: "IN DEVELOPMENT" },
-  { id: "network", code: "03", name: "X-NETWORK", title: "See the connections.", desc: "Understand network exposure, service visibility and infrastructure configuration.", icon: Network, state: "IN DEVELOPMENT" },
-  { id: "threat", code: "04", name: "X-THREAT", title: "Connect the signals.", desc: "Explore indicators, threat context and security intelligence.", icon: Shield, state: "IN DEVELOPMENT" },
-  { id: "forensics", code: "05", name: "X-FORENSICS", title: "Follow the evidence.", desc: "Organise security events, evidence and investigation notes.", icon: Fingerprint, state: "IN DEVELOPMENT" },
-  { id: "privacy", code: "06", name: "X-PRIVACY", title: "Take back control.", desc: "Understand privacy exposure and strengthen your connection hygiene.", icon: LockKeyhole, state: "IN DEVELOPMENT" },
+  { id: "sql", code: "02", name: "X-SQL", title: "Inspect query handling.", desc: "Bounded, non-destructive SQL-injection indicator checks for HTTPS query parameters.", icon: Database, state: "AVAILABLE" },\n  { id: "web", code: "03", name: "X-WEB", title: "Test the surface.", desc: "A focused workspace for application and API security assessments.", icon: ScanSearch, state: "IN DEVELOPMENT" },
+  { id: "network", code: "04", name: "X-NETWORK", title: "See the connections.", desc: "Understand network exposure, service visibility and infrastructure configuration.", icon: Network, state: "IN DEVELOPMENT" },
+  { id: "threat", code: "05", name: "X-THREAT", title: "Connect the signals.", desc: "Explore indicators, threat context and security intelligence.", icon: Shield, state: "IN DEVELOPMENT" },
+  { id: "forensics", code: "06", name: "X-FORENSICS", title: "Follow the evidence.", desc: "Organise security events, evidence and investigation notes.", icon: Fingerprint, state: "IN DEVELOPMENT" },
+  { id: "privacy", code: "07", name: "X-PRIVACY", title: "Take back control.", desc: "Understand privacy exposure and strengthen your connection hygiene.", icon: LockKeyhole, state: "IN DEVELOPMENT" },
 ];
 
 async function requestJSON(path, options = {}) {
@@ -115,7 +115,7 @@ export default function App() {
   const coreLabel = coreStatus === "online" ? "CORE STATUS: ONLINE" : coreStatus === "offline" ? "CORE STATUS: OFFLINE" : "CORE STATUS: CONNECTING";
   return <div className="site-shell">
     <header className="site-header"><a className="wordmark" href="#home" onClick={e=>{e.preventDefault();go("home")}}><span className="wordmark-symbol">X</span><span>HACK<span className="wordmark-dash">-</span>X<small>BY HACKERX</small></span></a>
-      <nav className={menuOpen ? "nav-open" : ""}><button onClick={()=>go("home")}>OVERVIEW</button><button onClick={()=>go("modules")}>CAPABILITIES</button><button onClick={()=>go("recon")}>X-RECON</button><button onClick={()=>go("principles")}>OUR APPROACH</button></nav>
+      <nav className={menuOpen ? "nav-open" : ""}><button onClick={()=>go("home")}>OVERVIEW</button><button onClick={()=>go("modules")}>CAPABILITIES</button><button onClick={()=>go("recon")}>X-RECON</button><button onClick={()=>go("sql")}>X-SQL</button><button onClick={()=>go("principles")}>OUR APPROACH</button></nav>
       <div className="header-right"><span className={`core-state core-${coreStatus}`}><i/> {coreLabel}</span><button className="header-cta" onClick={()=>go("recon")}>OPEN X-RECON <ArrowUpRight size={15}/></button><button className="mobile-menu" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Toggle navigation">{menuOpen ? <X/> : <Menu/>}</button></div>
     </header>
     <main id="home">
@@ -129,8 +129,8 @@ export default function App() {
         <div className="hero-index"><span>01</span><i/> PLATFORM INTRODUCTION</div>
       </section>
       <section className="manifesto reveal" id="principles"><div className="manifesto-label">THE HACK-X APPROACH <span> / 001</span></div><div><h2>Security should feel<br/><em>within reach.</em></h2><p>Powerful tools. Clear decisions. Meaningful insight. HACK-X brings security research, assessment and protection into one considered environment — with you in control of every action.</p></div><div className="manifesto-aside"><span>01 — DISCOVER</span><span>02 — UNDERSTAND</span><span>03 — ACT WITH INTENT</span></div></section>
-      <section className="capabilities reveal" id="modules"><div className="section-kicker"><span>THE ECOSYSTEM</span><span>06 MODULES / ONE PLATFORM</span></div><div className="section-title-row"><h2>One platform.<br/><em>Multiple perspectives.</em></h2><p>Purpose-built workspaces for different parts of the security journey. Start with reconnaissance and expand as the platform grows.</p></div>
-        <div className="capability-list">{modules.map(({id,code,name,title,desc,icon:Icon,state})=><article className="capability" key={id} onClick={()=>id==="recon"&&go("recon")}><div className="cap-number">{code}</div><div className="cap-icon"><Icon size={21}/></div><div className="cap-copy"><div className="cap-name">{name}</div><h3>{title}</h3><p>{desc}</p></div><div className="cap-state"><i className={state==="AVAILABLE"?"state-live":""}/>{state}</div><button className="cap-arrow" onClick={e=>{e.stopPropagation();id==="recon"?go("recon"):null}} aria-label={id==="recon"?"Open X-Recon":"Module coming soon"}><ArrowUpRight size={19}/></button></article>)}</div>
+      <section className="capabilities reveal" id="modules"><div className="section-kicker"><span>THE ECOSYSTEM</span><span>07 MODULES / ONE PLATFORM</span></div><div className="section-title-row"><h2>One platform.<br/><em>Multiple perspectives.</em></h2><p>Purpose-built workspaces for different parts of the security journey. Start with reconnaissance and expand as the platform grows.</p></div>
+        <div className="capability-list">{modules.map(({id,code,name,title,desc,icon:Icon,state})=><article className="capability" key={id} onClick={()=>(id==="recon"||id==="sql")&&go(id)}><div className="cap-number">{code}</div><div className="cap-icon"><Icon size={21}/></div><div className="cap-copy"><div className="cap-name">{name}</div><h3>{title}</h3><p>{desc}</p></div><div className="cap-state"><i className={state==="AVAILABLE"?"state-live":""}/>{state}</div><button className="cap-arrow" onClick={e=>{e.stopPropagation();(id==="recon"||id==="sql")?go(id):null}} aria-label={id==="recon"?"Open X-Recon":"Module coming soon"}><ArrowUpRight size={19}/></button></article>)}</div>
       </section>
       <section className="recon-section reveal" id="recon"><div className="recon-heading-block"><div className="section-kicker"><span>MODULE 01 / AVAILABLE NOW</span><span>AUTHORISATION FIRST</span></div><h2>Begin with<br/><em>what you own.</em></h2><p>X-Recon is open to everyone and begins with rate-limited, read-only TLS and security-header checks. No account or ownership verification is required.</p></div><ReconWorkspace/></section>
       <section className="closing reveal"><div className="closing-mark">X</div><div><div className="eyebrow">HACK-X / BY HACKERX (AETHOENEIX)</div><h2>Think clearly.<br/><em>Secure confidently.</em></h2></div><button onClick={()=>go("recon")}>START EXPLORING <ArrowUpRight size={17}/></button></section>
