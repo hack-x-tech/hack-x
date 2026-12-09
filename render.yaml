@@ -1,5 +1,5 @@
 # Render Blueprint for HACK-X.
-# The backend URL below is the actual Render-assigned service URL.
+# Keep the custom domain variants in sync with the backend CORS allowlist.
 services:
   - type: web
     name: hackx-backend
@@ -13,7 +13,7 @@ services:
       - key: APP_DEBUG
         value: "false"
       - key: FRONTEND_ORIGINS
-        value: "https://hackx-frontend.onrender.com https://hackx0.qd.je"
+        value: "https://hackx-frontend.onrender.com https://hackx0.qd.je https://www.hackx0.qd.je"
       - key: HACKX_VERIFICATION_TTL_MINUTES
         value: "60"
 
