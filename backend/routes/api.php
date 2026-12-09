@@ -19,5 +19,4 @@ Route::prefix('verification')->group(function () {
 
 Route::prefix('assess')->group(function () {
     Route::post('/tls-hygiene', [AssessmentController::class, 'tlsHygiene']);
-    Route::get('/history', [AssessmentController::class, 'history']);
 });
