@@ -6,7 +6,7 @@ const API = "";
 const modules = [
   { id: "recon", code: "01", name: "X-RECON", title: "Know your perimeter.", desc: "Inspect public TLS posture, security headers and exposed security signals with read-only checks.", icon: Radar, state: "AVAILABLE" },
   { id: "sql", code: "02", name: "X-SQL", title: "Inspect query handling.", desc: "Bounded, non-destructive SQL-injection indicator checks for HTTPS query parameters.", icon: Database, state: "AVAILABLE" },
-  { id: "web", code: "03", name: "X-WEB", title: "Test the surface.", desc: "A focused workspace for application and API security assessments.", icon: ScanSearch, state: "IN DEVELOPMENT" },
+  { id: "web", code: "03", name: "X-WEB", title: "Test the surface.", desc: "A focused workspace for application and API security assessments.", icon: ScanSearch, state: "AVAILABLE" },
   { id: "network", code: "04", name: "X-NETWORK", title: "See the connections.", desc: "Understand network exposure, service visibility and infrastructure configuration.", icon: Network, state: "IN DEVELOPMENT" },
   { id: "threat", code: "05", name: "X-THREAT", title: "Connect the signals.", desc: "Explore indicators, threat context and security intelligence.", icon: Shield, state: "IN DEVELOPMENT" },
   { id: "forensics", code: "06", name: "X-FORENSICS", title: "Follow the evidence.", desc: "Organise security events, evidence and investigation notes.", icon: Fingerprint, state: "IN DEVELOPMENT" },
@@ -131,6 +131,44 @@ function SqlProbeWorkspace() {
   </div>;
 }
 
+
+function WebBaselineWorkspace() {
+  const [domain, setDomain] = useState("");
+  const [authorised, setAuthorised] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState(null);
+
+  async function scan(e) {
+    e.preventDefault();
+    setBusy(true); setError(""); setResult(null);
+    try {
+      setResult(await postJSON("/api/assess/web-baseline", {
+        domain: domain.trim(), authorization_confirmed: true,
+      }));
+    } catch (err) {
+      setError(err.message || "Web assessment failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <div className="recon-workspace">
+    <div className="workspace-topline"><div><span className="live-indicator"/> MODULE 03 <span className="topline-divider">/</span> X-WEB</div><span className="workspace-mode">PUBLIC ACCESS · LOW IMPACT</span></div>
+    <div className="workspace-intro"><div><div className="eyebrow">WEB APPLICATION BASELINE</div><h3>Review the public surface.</h3><p>Checks CORS behavior, advertised HTTP methods, cookie attributes, security headers and common public metadata files using HEAD and OPTIONS requests.</p></div><div className="workspace-icon"><ScanSearch size={28}/></div></div>
+    <form onSubmit={scan} className="target-form">
+      <label htmlFor="web-target-domain">TARGET DOMAIN</label>
+      <div className="target-input"><Globe2 size={18}/><input id="web-target-domain" value={domain} onChange={e=>{setDomain(e.target.value);setResult(null);setError("");}} placeholder="example.com" required autoComplete="off" spellCheck="false"/><button type="submit" disabled={busy || !authorised}>{busy ? "ASSESSING…" : "RUN WEB BASELINE"} <ArrowUpRight size={16}/></button></div>
+      <label className="authorisation-check"><input type="checkbox" checked={authorised} onChange={e=>setAuthorised(e.target.checked)} required/><span><b>PERMISSION CONFIRMATION</b><small>I am authorized to assess this domain with low-impact public configuration checks.</small></span></label>
+    </form>
+    {error && <div className="feedback error" role="alert">{error}</div>}
+    {result && <div className="assessment-results"><div className="result-heading"><div><div className="eyebrow">WEB REPORT / {result.domain}</div><h4>Application baseline</h4><small className="report-context">Configuration signals only; this scan does not establish that a site is compromised.</small></div><Status value={result.status}/></div>
+      <div className="header-results">{Object.entries(result.result?.checks || {}).flatMap(([group, value]) => Object.entries(value).map(([key,item]) => <div key={group+"-"+key}><Status value={item.status}/><b>{item.label || key.replaceAll("_"," ")}</b><small>{item.reason}</small></div>))}</div>
+      <p className="micro-note"><Lock size={12}/> HEAD and OPTIONS only. Redirects are not followed; private and internal IP ranges are blocked.</p>
+    </div>}
+  </div>;
+}
+
 export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [active, setActive] = useState("home");
@@ -155,7 +193,7 @@ export default function App() {
   const coreLabel = coreStatus === "online" ? "CORE STATUS: ONLINE" : coreStatus === "offline" ? "CORE STATUS: OFFLINE" : "CORE STATUS: CONNECTING";
   return <div className="site-shell">
     <header className="site-header"><a className="wordmark" href="#home" onClick={e=>{e.preventDefault();go("home")}}><span className="wordmark-symbol">X</span><span>HACK<span className="wordmark-dash">-</span>X<small>BY HACKERX</small></span></a>
-      <nav className={menuOpen ? "nav-open" : ""}><button onClick={()=>go("home")}>OVERVIEW</button><button onClick={()=>go("modules")}>CAPABILITIES</button><button onClick={()=>go("recon")}>X-RECON</button><button onClick={()=>go("sql")}>X-SQL</button><button onClick={()=>go("sql")}>X-SQL</button><button onClick={()=>go("principles")}>OUR APPROACH</button></nav>
+      <nav className={menuOpen ? "nav-open" : ""}><button onClick={()=>go("home")}>OVERVIEW</button><button onClick={()=>go("modules")}>CAPABILITIES</button><button onClick={()=>go("recon")}>X-RECON</button><button onClick={()=>go("sql")}>X-SQL</button><button onClick={()=>go("web")}>X-WEB</button><button onClick={()=>go("sql")}>X-SQL</button><button onClick={()=>go("principles")}>OUR APPROACH</button></nav>
       <div className="header-right"><span className={`core-state core-${coreStatus}`}><i/> {coreLabel}</span><button className="header-cta" onClick={()=>go("recon")}>OPEN X-RECON <ArrowUpRight size={15}/></button><button className="mobile-menu" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Toggle navigation">{menuOpen ? <X/> : <Menu/>}</button></div>
     </header>
     <main id="home">
@@ -174,6 +212,7 @@ export default function App() {
       </section>
       <section className="recon-section reveal" id="recon"><div className="recon-heading-block"><div className="section-kicker"><span>MODULE 01 / AVAILABLE NOW</span><span>AUTHORISATION FIRST</span></div><h2>Begin with<br/><em>what you own.</em></h2><p>X-Recon is open to everyone and begins with rate-limited, read-only TLS and security-header checks. No account or ownership verification is required.</p></div><ReconWorkspace/></section>
       <section className="recon-section reveal" id="sql"><div className="recon-heading-block"><div className="section-kicker"><span>MODULE 02 / AVAILABLE NOW</span><span>BOUNDED ACTIVE CHECKS</span></div><h2>Test inputs.<br/><em>Protect data.</em></h2><p>X-SQL checks existing HTTPS query parameters for common database error disclosures using low-impact, non-destructive requests.</p></div><SqlProbeWorkspace/></section>
+      <section className="recon-section reveal" id="web"><div className="recon-heading-block"><div className="section-kicker"><span>MODULE 03 / AVAILABLE NOW</span><span>READ-ONLY CONFIGURATION</span></div><h2>Map the surface.<br/><em>Reduce exposure.</em></h2><p>X-WEB inspects public web configuration and common security controls without sending state-changing requests.</p></div><WebBaselineWorkspace/></section>
       <section className="closing reveal"><div className="closing-mark">X</div><div><div className="eyebrow">HACK-X / BY HACKERX (AETHOENEIX)</div><h2>Think clearly.<br/><em>Secure confidently.</em></h2></div><button onClick={()=>go("recon")}>START EXPLORING <ArrowUpRight size={17}/></button></section>
     </main>
     <footer className="site-footer"><a className="footer-brand" href="#home" onClick={e=>{e.preventDefault();go("home")}}>HACK<span>-X</span></a><span>CYBERSECURITY, REIMAGINED.</span><span>© 2026 HACK-X</span></footer>
