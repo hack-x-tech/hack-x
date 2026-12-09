@@ -62,6 +62,7 @@ function ReconWorkspace() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
+  const [authorised, setAuthorised] = useState(false);
 
   async function assess(e) {
     e.preventDefault();
@@ -77,12 +78,12 @@ function ReconWorkspace() {
 
   return <div className="recon-workspace">
     <div className="workspace-topline"><div><span className="live-indicator"/> MODULE 01 <span className="topline-divider">/</span> X-RECON</div><span className="workspace-mode">PASSIVE ASSESSMENT</span></div>
-    <div className="workspace-intro"><div><div className="eyebrow">DOMAIN INTELLIGENCE</div><h3>Go straight to the point.</h3><p>Enter a public domain to review its TLS certificate, HTTPS redirect and security headers. No DNS ownership session or intrusive testing.</p></div><div className="workspace-icon"><Radar size={28}/></div></div>
-    <form onSubmit={assess} className="target-form"><label htmlFor="target-domain">TARGET DOMAIN</label><div className="target-input"><Globe2 size={18}/><input id="target-domain" value={domain} onChange={e=>setDomain(e.target.value)} placeholder="example.com" required autoComplete="off" spellCheck="false"/><button type="submit" disabled={busy}>{busy ? "ASSESSING…" : "RUN ASSESSMENT"} <ArrowUpRight size={16}/></button></div><p className="micro-note"><Lock size={12}/> Passive, read-only checks against publicly reachable domains. Only assess systems you own or are authorised to review.</p></form>
+    <div className="workspace-intro"><div><div className="eyebrow">DOMAIN INTELLIGENCE</div><h3>Go straight to the point.</h3><p>Enter a public domain to review its TLS certificate, HTTPS redirect and security headers. Active penetration testing is being developed separately and is not launched by this module.</p></div><div className="workspace-icon"><Radar size={28}/></div></div>
+    <form onSubmit={assess} className="target-form"><label htmlFor="target-domain">TARGET DOMAIN</label><div className="target-input"><Globe2 size={18}/><input id="target-domain" value={domain} onChange={e=>setDomain(e.target.value)} placeholder="example.com" required autoComplete="off" spellCheck="false"/><button type="submit" disabled={busy || !authorised}>{busy ? "ASSESSING…" : "RUN ASSESSMENT"} <ArrowUpRight size={16}/></button></div><label className="authorisation-check"><input type="checkbox" checked={authorised} onChange={e=>setAuthorised(e.target.checked)} required/><span><b>AUTHORISATION REQUIRED</b><small>I own this domain or have explicit permission from its owner to assess it. I understand this module performs passive, read-only checks only.</small></span></label><p className="micro-note"><Lock size={12}/> Your confirmation is required every time you run an assessment. Do not test systems without permission.</p></form>
     {error && <div className="feedback error" role="alert">{error}</div>}
-    {result && <div className="assessment-results"><div className="result-heading"><div><div className="eyebrow">ASSESSMENT REPORT</div><h4>Security posture</h4></div><Status value={result.status}/></div>
+    {result && <div className="assessment-results"><div className="result-heading"><div><div className="eyebrow">ASSESSMENT REPORT / {result.domain}</div><h4>Security posture</h4><small className="report-context">A configuration-health summary. FAIL means a check did not meet its expected security baseline; it does not mean the site was compromised.</small></div><Status value={result.status}/></div>
       {result.result?.error ? <p>{result.result.error}</p> : <><div className="result-checks"><div><Status value={result.result.certificate.status}/><b>Certificate</b><small>{result.result.certificate.reason}</small></div><div><Status value={result.result.redirect.status}/><b>HTTPS redirect</b><small>{result.result.redirect.reason}</small></div><div><Status value={result.result.headers.score >= 80 ? "pass" : result.result.headers.score >= 50 ? "warn" : "fail"}/><b>Security headers · {result.result.headers.score}/100</b></div></div><div className="header-results">{Object.values(result.result.headers.checks).map((item,i)=><div key={i}><Status value={item.status}/><b>{item.label}</b><small>{item.reason}</small></div>)}</div></>}
-      <p className="micro-note">Passive, read-only checks only. This is not a penetration test.</p></div>}
+      <div className="report-legend"><span><i className="legend-pass"/> PASS — check succeeded</span><span><i className="legend-warn"/> WARN — could not fully verify</span><span><i className="legend-fail"/> FAIL — recommended control missing or failed</span></div><p className="micro-note"><Lock size={12}/> Passive, read-only checks only. No exploitation, brute force, or intrusive testing is performed by this module.</p></div>}
   </div>;
 }
 
@@ -90,6 +91,15 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [active, setActive] = useState("home");
   const [coreStatus, setCoreStatus] = useState("checking");
+  useEffect(() => {
+    const nodes = document.querySelectorAll(".reveal");
+    if (!("IntersectionObserver" in window)) { nodes.forEach(node => node.classList.add("is-visible")); return; }
+    const observer = new IntersectionObserver(entries => entries.forEach(entry => {
+      if (entry.isIntersecting) { entry.target.classList.add("is-visible"); observer.unobserve(entry.target); }
+    }), { threshold: 0.12 });
+    nodes.forEach(node => observer.observe(node));
+    return () => observer.disconnect();
+  }, []);
   useEffect(() => {
     let mounted = true;
     requestJSON("/api/health")
@@ -106,20 +116,20 @@ export default function App() {
     </header>
     <main id="home">
       <section className="hero">
-        <div className="hero-copy"><div className="eyebrow"><span className="eyebrow-rule"/> AN INTEGRATED CYBERSECURITY PLATFORM <span className="eyebrow-index">EST. 2026</span></div>
-          <h1>See beyond.<br/><em>Stay ahead.</em></h1><p className="hero-lede">A different perspective on cybersecurity. Explore your digital footprint, understand exposure and take control of your security posture — all in one place.</p>
+        <div className="hero-copy hero-enter"><div className="eyebrow"><span className="eyebrow-rule"/> AN INTEGRATED CYBERSECURITY PLATFORM <span className="eyebrow-index">EST. 2026</span></div>
+          <h1>See beyond.<br/><em>Stay ahead.</em></h1><p className="hero-lede">A high-contrast security workspace for people who want to see the full picture. Discover exposure, investigate signals and make deliberate moves — with every action under your control.</p>
           <div className="hero-actions"><button className="hero-primary" onClick={()=>go("recon")}>ENTER HACK-X <ArrowUpRight size={17}/></button><button className="hero-secondary" onClick={()=>go("modules")}>EXPLORE CAPABILITIES <ChevronDown size={15}/></button></div>
-          <div className="hero-footnote"><span className="live-indicator"/> BUILT FOR CLARITY. DESIGNED FOR CONTROL.</div>
+          <div className="hero-footnote"><span className="live-indicator"/> BUILT FOR CLARITY. ENGINEERED FOR CONTROL.</div>
         </div>
-        <div className="hero-art" aria-hidden="true"><div className="orbit orbit-a"/><div className="orbit orbit-b"/><div className="orbit orbit-c"/><div className="orbit-axis axis-a"/><div className="orbit-axis axis-b"/><div className="art-cross cross-a">+</div><div className="art-cross cross-b">+</div><div className="art-core"><div className="core-x">X</div><span>HACK-X / CORE</span></div><div className="art-coordinate coord-a">06° 27' N<br/>03° 23' E</div><div className="art-coordinate coord-b">SIGNAL / 001</div><div className="art-node node-a"/><div className="art-node node-b"/><div className="art-node node-c"/></div>
+        <div className="hero-art hero-enter-art" aria-hidden="true"><div className="orbit orbit-a"/><div className="orbit orbit-b"/><div className="orbit orbit-c"/><div className="orbit-axis axis-a"/><div className="orbit-axis axis-b"/><div className="art-cross cross-a">+</div><div className="art-cross cross-b">+</div><div className="art-core"><div className="core-x">X</div><span>HACK-X / CORE</span></div><div className="art-coordinate coord-a">06° 27' N<br/>03° 23' E</div><div className="art-coordinate coord-b">SIGNAL / 001</div><div className="art-node node-a"/><div className="art-node node-b"/><div className="art-node node-c"/></div>
         <div className="hero-index"><span>01</span><i/> PLATFORM INTRODUCTION</div>
       </section>
-      <section className="manifesto" id="principles"><div className="manifesto-label">THE HACK-X APPROACH <span> / 001</span></div><div><h2>Security should feel<br/><em>within reach.</em></h2><p>Powerful tools. Clear decisions. Meaningful insight. HACK-X brings security research, assessment and protection into one considered environment — with you in control of every action.</p></div><div className="manifesto-aside"><span>01 — DISCOVER</span><span>02 — UNDERSTAND</span><span>03 — ACT WITH INTENT</span></div></section>
-      <section className="capabilities" id="modules"><div className="section-kicker"><span>THE ECOSYSTEM</span><span>06 MODULES / ONE PLATFORM</span></div><div className="section-title-row"><h2>One platform.<br/><em>Multiple perspectives.</em></h2><p>Purpose-built workspaces for different parts of the security journey. Start with reconnaissance and expand as the platform grows.</p></div>
+      <section className="manifesto reveal" id="principles"><div className="manifesto-label">THE HACK-X APPROACH <span> / 001</span></div><div><h2>Security should feel<br/><em>within reach.</em></h2><p>Powerful tools. Clear decisions. Meaningful insight. HACK-X brings security research, assessment and protection into one considered environment — with you in control of every action.</p></div><div className="manifesto-aside"><span>01 — DISCOVER</span><span>02 — UNDERSTAND</span><span>03 — ACT WITH INTENT</span></div></section>
+      <section className="capabilities reveal" id="modules"><div className="section-kicker"><span>THE ECOSYSTEM</span><span>06 MODULES / ONE PLATFORM</span></div><div className="section-title-row"><h2>One platform.<br/><em>Multiple perspectives.</em></h2><p>Purpose-built workspaces for different parts of the security journey. Start with reconnaissance and expand as the platform grows.</p></div>
         <div className="capability-list">{modules.map(({id,code,name,title,desc,icon:Icon,state})=><article className="capability" key={id} onClick={()=>id==="recon"&&go("recon")}><div className="cap-number">{code}</div><div className="cap-icon"><Icon size={21}/></div><div className="cap-copy"><div className="cap-name">{name}</div><h3>{title}</h3><p>{desc}</p></div><div className="cap-state"><i className={state==="AVAILABLE"?"state-live":""}/>{state}</div><button className="cap-arrow" onClick={e=>{e.stopPropagation();id==="recon"?go("recon"):null}} aria-label={id==="recon"?"Open X-Recon":"Module coming soon"}><ArrowUpRight size={19}/></button></article>)}</div>
       </section>
-      <section className="recon-section" id="recon"><div className="recon-heading-block"><div className="section-kicker"><span>MODULE 01 / AVAILABLE NOW</span><span>AUTHORISATION FIRST</span></div><h2>Begin with<br/><em>what you own.</em></h2><p>X-Recon starts with domain ownership verification, then performs passive TLS and security-header checks. No intrusive testing.</p></div><ReconWorkspace/></section>
-      <section className="closing"><div className="closing-mark">X</div><div><div className="eyebrow">HACK-X / BY HACKERX (AETHOENEIX)</div><h2>Think clearly.<br/><em>Secure confidently.</em></h2></div><button onClick={()=>go("recon")}>START EXPLORING <ArrowUpRight size={17}/></button></section>
+      <section className="recon-section reveal" id="recon"><div className="recon-heading-block"><div className="section-kicker"><span>MODULE 01 / AVAILABLE NOW</span><span>AUTHORISATION FIRST</span></div><h2>Begin with<br/><em>what you own.</em></h2><p>X-Recon currently performs passive TLS and security-header checks. Intrusive testing will require an account, defined target scope, documented permission and a separate confirmation before execution.</p></div><ReconWorkspace/></section>
+      <section className="closing reveal"><div className="closing-mark">X</div><div><div className="eyebrow">HACK-X / BY HACKERX (AETHOENEIX)</div><h2>Think clearly.<br/><em>Secure confidently.</em></h2></div><button onClick={()=>go("recon")}>START EXPLORING <ArrowUpRight size={17}/></button></section>
     </main>
     <footer className="site-footer"><a className="footer-brand" href="#home" onClick={e=>{e.preventDefault();go("home")}}>HACK<span>-X</span></a><span>CYBERSECURITY, REIMAGINED.</span><span>© 2026 HACK-X</span></footer>
   </div>;
