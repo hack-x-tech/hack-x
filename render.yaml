@@ -1,13 +1,5 @@
-# Render Blueprint: push this repo to GitHub, then on Render choose
-# "New > Blueprint" and point it at the repo. Render reads this file and
-# provisions both services automatically, rebuilding on every push.
-#
-# After the first deploy, open each service's page to confirm its actual
-# URL matches what's hardcoded below (Render uses <name>.onrender.com
-# unless that's taken, in which case it appends a short suffix) — if it
-# differs, update FRONTEND_ORIGINS and VITE_API_BASE below to match and
-# push again.
-
+# Render Blueprint for HACK-X.
+# The backend URL below is the actual Render-assigned service URL.
 services:
   - type: web
     name: hackx-backend
@@ -33,4 +25,4 @@ services:
     plan: free
     envVars:
       - key: VITE_API_BASE
-        value: https://hackx-backend.onrender.com
+        value: https://hackx-backend-qaak.onrender.com
