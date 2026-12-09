@@ -8,32 +8,44 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
-/**
- * Step one for every domain in the platform: prove you control it before
- * anything else will run against it. No assessment route in this app
- * accepts a bare domain string — they all require a VerifiedDomain whose
- * verified_at is set.
- */
 class VerificationController extends Controller
 {
     public function __construct(private DomainVerificationService $verifier)
     {
     }
 
-    /**
-     * Issue (or re-issue, if expired) a verification token for a domain
-     * and tell the caller exactly what DNS record to publish.
-     */
+    private function ensureEligibleAccount(Request $request)
+    {
+        $user = $request->user();
+        if (!$user || $user->account_type !== 'individual' || $user->access_status !== 'active') {
+            return response()->json(['message' => 'An active individual account is required to verify assessment targets.'], 403);
+        }
+        return null;
+    }
+
     public function start(Request $request)
     {
+        if ($denied = $this->ensureEligibleAccount($request)) return $denied;
+
         $data = $request->validate([
-            'domain' => ['required', 'string', 'max:255', 'regex:/^(?!-)[A-Za-z0-9-]{1,63}(?<!-)(\.[A-Za-z0-9-]{1,63})+$/'],
+            'domain' => ['required', 'string', 'max:253', 'regex:/^(?!-)[A-Za-z0-9-]{1,63}(?<!-)(\.[A-Za-z0-9-]{1,63})+\.?$/'],
         ]);
-        $domain = strtolower($data['domain']);
+        $domain = strtolower(rtrim($data['domain'], '.'));
+        $user = $request->user();
 
-        $record = VerifiedDomain::firstOrNew(['domain' => $domain]);
+        $record = VerifiedDomain::where('domain', $domain)->first();
+        if ($record && $record->user_id !== null && (int) $record->user_id !== (int) $user->id) {
+            return response()->json(['message' => 'This domain is already registered to another HACK-X account.'], 409);
+        }
 
-        if (!$record->exists || $record->tokenExpired()) {
+        if (!$record) {
+            $record = new VerifiedDomain(['domain' => $domain]);
+            $record->user_id = $user->id;
+        } elseif ($record->user_id === null) {
+            $record->user_id = $user->id;
+        }
+
+        if (!$record->exists || $record->tokenExpired() || !$record->isVerified()) {
             $record->token = $this->verifier->generateToken();
             $record->verified_at = null;
             $record->token_expires_at = Carbon::now()->addMinutes((int) config('hackx.verification_ttl_minutes'));
@@ -45,22 +57,22 @@ class VerificationController extends Controller
             'verified' => $record->isVerified(),
             'record_name' => $this->verifier->recordNameFor($domain),
             'record_type' => 'TXT',
-            'record_value' => "hackx-verify={$record->token}",
+            'record_value' => 'hackx-verify=' . $record->token,
             'token_expires_at' => $record->token_expires_at->toIso8601String(),
-            'instructions' => "Add a TXT record named {$this->verifier->recordNameFor($domain)} ".
-                "with the value shown, then call /api/verification/check for this domain.",
+            'instructions' => 'Add the TXT record, then call /api/verification/check for this domain.',
         ]);
     }
 
-    /**
-     * Look up the TXT record and, if it matches, mark the domain verified.
-     */
     public function check(Request $request)
     {
-        $data = $request->validate(['domain' => ['required', 'string', 'max:255']]);
-        $domain = strtolower($data['domain']);
+        if ($denied = $this->ensureEligibleAccount($request)) return $denied;
 
-        $record = VerifiedDomain::where('domain', $domain)->first();
+        $data = $request->validate(['domain' => ['required', 'string', 'max:253']]);
+        $domain = strtolower(rtrim($data['domain'], '.'));
+        $record = VerifiedDomain::where('domain', $domain)
+            ->where('user_id', $request->user()->id)
+            ->first();
+
         if (!$record) {
             throw ValidationException::withMessages(['domain' => 'Start verification for this domain first.']);
         }
