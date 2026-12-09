@@ -2,84 +2,72 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Assessment;
-use App\Models\VerifiedDomain;
 use App\Services\TlsHygieneService;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
-/**
- * Runs assessment modules against a domain. Every method here looks the
- * domain up as a VerifiedDomain and checks isVerified() before doing any
- * network I/O — this is the enforcement point, not just the route list,
- * so a future module added here inherits the same gate by construction.
- */
 class AssessmentController extends Controller
 {
     public function __construct(private TlsHygieneService $tls)
     {
     }
 
+    /**
+     * Run passive TLS and security-header checks directly.
+     * This endpoint does not perform exploitation, port scanning, or writes
+     * to the target. SsrfGuard still blocks private and reserved addresses.
+     */
     public function tlsHygiene(Request $request)
     {
-        $data = $request->validate(['domain' => ['required', 'string', 'max:255']]);
-        $domain = $this->requireVerifiedDomain($data['domain']);
+        $data = $request->validate([
+            'domain' => [
+                'required',
+                'string',
+                'max:253',
+                'regex:/^(?!-)[A-Za-z0-9-]{1,63}(?<!-)(\.[A-Za-z0-9-]{1,63})+\.?$/',
+            ],
+        ]);
+
+        $domain = strtolower(rtrim($data['domain'], '.'));
 
         try {
-            $result = $this->tls->assess($domain->domain);
+            $result = $this->tls->assess($domain);
             $status = $this->overallStatus($result);
         } catch (Throwable $e) {
-            $result = ['error' => $e->getMessage()];
-            $status = 'error';
-        }
+            Log::warning('HACK-X passive assessment failed', [
+                'domain' => $domain,
+                'exception' => $e::class,
+                'message' => $e->getMessage(),
+            ]);
 
-        $assessment = $domain->assessments()->create([
-            'module' => 'tls_header_hygiene',
-            'status' => $status,
-            'result' => $result,
-        ]);
+            return response()->json([
+                'domain' => $domain,
+                'module' => 'tls_header_hygiene',
+                'status' => 'error',
+                'result' => ['error' => 'The passive assessment could not be completed for this domain.'],
+            ], 422);
+        }
 
         return response()->json([
-            'id' => $assessment->id,
-            'domain' => $domain->domain,
+            'id' => null,
+            'domain' => $domain,
             'module' => 'tls_header_hygiene',
             'status' => $status,
             'result' => $result,
-            'created_at' => $assessment->created_at->toIso8601String(),
+            'created_at' => now()->toIso8601String(),
         ]);
-    }
-
-    public function history(Request $request)
-    {
-        $data = $request->validate(['domain' => ['required', 'string', 'max:255']]);
-        $domain = $this->requireVerifiedDomain($data['domain']);
-
-        return response()->json(
-            $domain->assessments()->latest()->limit(50)->get(['id', 'module', 'status', 'result', 'created_at'])
-        );
-    }
-
-    private function requireVerifiedDomain(string $domain): VerifiedDomain
-    {
-        $domain = strtolower($domain);
-        $record = VerifiedDomain::where('domain', $domain)->first();
-
-        if (!$record || !$record->isVerified()) {
-            throw ValidationException::withMessages([
-                'domain' => 'This domain has not completed ownership verification yet. Use /api/verification/start and /api/verification/check first.',
-            ]);
-        }
-        return $record;
     }
 
     private function overallStatus(array $result): string
     {
+        $headerScore = $result['headers']['score'] ?? 0;
         $statuses = [
             $result['certificate']['status'] ?? 'error',
             $result['redirect']['status'] ?? 'error',
-            $result['headers']['score'] >= 80 ? 'pass' : ($result['headers']['score'] >= 50 ? 'warn' : 'fail'),
+            $headerScore >= 80 ? 'pass' : ($headerScore >= 50 ? 'warn' : 'fail'),
         ];
+
         if (in_array('error', $statuses, true)) return 'error';
         if (in_array('fail', $statuses, true)) return 'fail';
         if (in_array('warn', $statuses, true)) return 'warn';
