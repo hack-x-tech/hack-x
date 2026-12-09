@@ -1,0 +1,15 @@
+# Backend (Laravel)
+/backend/vendor
+/backend/.env
+/backend/database/database.sqlite
+/backend/storage/logs/*
+/backend/storage/framework/cache/*
+/backend/storage/framework/sessions/*
+/backend/storage/framework/views/*
+/backend/bootstrap/cache/*.php
+
+# Frontend
+/frontend/node_modules
+/frontend/dist
+
+.DS_Store

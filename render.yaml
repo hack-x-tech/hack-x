@@ -1,0 +1,36 @@
+# Render Blueprint: push this repo to GitHub, then on Render choose
+# "New > Blueprint" and point it at the repo. Render reads this file and
+# provisions both services automatically, rebuilding on every push.
+#
+# After the first deploy, open each service's page to confirm its actual
+# URL matches what's hardcoded below (Render uses <name>.onrender.com
+# unless that's taken, in which case it appends a short suffix) — if it
+# differs, update FRONTEND_ORIGINS and VITE_API_BASE below to match and
+# push again.
+
+services:
+  - type: web
+    name: hackx-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: Dockerfile
+    plan: free
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: FRONTEND_ORIGINS
+        value: https://hackx-frontend.onrender.com
+      - key: HACKX_VERIFICATION_TTL_MINUTES
+        value: "60"
+
+  - type: web
+    name: hackx-frontend
+    runtime: docker
+    rootDir: frontend
+    dockerfilePath: Dockerfile
+    plan: free
+    envVars:
+      - key: VITE_API_BASE
+        value: https://hackx-backend.onrender.com
