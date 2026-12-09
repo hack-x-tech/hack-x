@@ -22,11 +22,11 @@ Route::prefix('auth')->group(function () {
     });
 });
 
-Route::prefix('verification')->group(function () {
+Route::prefix('verification')->middleware('auth:sanctum')->group(function () {
     Route::post('/start', [VerificationController::class, 'start']);
     Route::post('/check', [VerificationController::class, 'check']);
 });
 
-Route::prefix('assess')->group(function () {
+Route::prefix('assess')->middleware('auth:sanctum')->group(function () {
     Route::post('/tls-hygiene', [AssessmentController::class, 'tlsHygiene']);
 });
